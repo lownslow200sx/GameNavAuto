@@ -12,6 +12,7 @@ import com.gamenav.auto.core.model.GeoPoint
 import com.gamenav.auto.core.model.NavigationState
 import com.gamenav.auto.core.model.NavigationStatus
 import com.gamenav.auto.core.model.SearchPlace
+import com.gamenav.auto.core.theme.GameMapThemes
 import com.gamenav.auto.core.theme.MapTheme
 import com.gamenav.auto.core.theme.ThemeRepository
 import com.gamenav.auto.core.theme.VehicleAvatar
@@ -288,16 +289,16 @@ class MapSceneController(
         style.addImage(IMAGE_PUCK, createVehiclePuckBitmap(theme))
         style.addImage(IMAGE_PIN, createDestinationPinBitmap(theme))
 
-        val labelHaloColor = if (theme.id == com.gamenav.auto.core.theme.GameMapThemes.LEONIDA_DAY.id) {
-            Color.parseColor("#2E3742")
+        val labelHaloColor = if (GameMapThemes.isGta6Theme(theme)) {
+            Color.parseColor("#111111")
         } else {
             theme.hudSurfaceHex.toInt()
         }
 
-        // Real-world businesses & locations styled as iconic GTA 6 / Warzone / GTA V map blips
+        // Real-world businesses & locations styled as iconic Game Maps IRL / GTA 6 / Warzone blips
         val poiLayer = SymbolLayer(LAYER_POI_BLIPS, SOURCE_OPENMAPTILES).apply {
             setSourceLayer("poi")
-            setMinZoom(12.5f)
+            setMinZoom(12.2f)
             setFilter(
                 Expression.any(
                     Expression.has("subclass"),
@@ -310,35 +311,38 @@ class MapSceneController(
                     Expression.interpolate(
                         Expression.linear(),
                         Expression.zoom(),
-                        Expression.stop(12.5f, 0.56f),
-                        Expression.stop(14.5f, 0.76f),
-                        Expression.stop(16.5f, 0.94f),
-                        Expression.stop(18.5f, 1.08f)
+                        Expression.stop(12.2f, 0.56f),
+                        Expression.stop(14.0f, 0.72f),
+                        Expression.stop(16.0f, 0.88f),
+                        Expression.stop(18.0f, 1.02f)
                     )
                 ),
-                PropertyFactory.iconPadding(2f),
+                PropertyFactory.iconPadding(3f),
                 PropertyFactory.iconAllowOverlap(false),
                 PropertyFactory.symbolSortKey(
                     Expression.coalesce(Expression.get("rank"), Expression.literal(100))
                 ),
                 PropertyFactory.textField(
-                    Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))
+                    Expression.upcase(
+                        Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))
+                    )
                 ),
                 PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
                 PropertyFactory.textSize(
                     Expression.interpolate(
                         Expression.linear(),
                         Expression.zoom(),
-                        Expression.stop(14.8f, 0f),
-                        Expression.stop(15.2f, 10.5f),
-                        Expression.stop(17.5f, 12.5f)
+                        Expression.stop(13.2f, 0f),
+                        Expression.stop(13.6f, 10.0f),
+                        Expression.stop(16.5f, 12.0f)
                     )
                 ),
-                PropertyFactory.textOffset(arrayOf(0f, 2.0f)),
+                PropertyFactory.textOffset(arrayOf(0f, 1.85f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+                PropertyFactory.textMaxWidth(9.5f),
                 PropertyFactory.textColor(Color.WHITE),
                 PropertyFactory.textHaloColor(labelHaloColor),
-                PropertyFactory.textHaloWidth(2.2f),
+                PropertyFactory.textHaloWidth(2.4f),
                 PropertyFactory.textOptional(true)
             )
         }
@@ -354,11 +358,13 @@ class MapSceneController(
                 PropertyFactory.iconImage(GamePoiIcons.BlipCategory.AIRPORT.imageId),
                 PropertyFactory.iconSize(0.88f),
                 PropertyFactory.textField(
-                    Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))
+                    Expression.upcase(
+                        Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))
+                    )
                 ),
                 PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
                 PropertyFactory.textSize(12.0f),
-                PropertyFactory.textOffset(arrayOf(0f, 2.0f)),
+                PropertyFactory.textOffset(arrayOf(0f, 1.9f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
                 PropertyFactory.textColor(Color.WHITE),
                 PropertyFactory.textHaloColor(labelHaloColor),

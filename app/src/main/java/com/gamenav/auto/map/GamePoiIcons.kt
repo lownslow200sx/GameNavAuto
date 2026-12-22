@@ -17,9 +17,10 @@ import kotlin.math.sin
 /**
  * Generates razor-sharp, theme-authentic video-game map POI blips for real-world OpenStreetMap
  * businesses and locations:
- * - GTA 6 Leonida (Day & Night): Crisp thick-black-outlined rounded squares (white food/bars/transit/gas,
- *   blush-peach clothing/barber/electronics/ammu-nation, emerald green banks & jewelry hexagons,
- *   mint-teal garages & safehouses, yellow car silhouettes, and white hibiscus/starburst landmarks).
+ * - GTA 6 Leonida (Day & Night): Crisp speech-pin rounded-square badges matching Game Maps IRL
+ *   (cool ice-blue food/burger/coffee/ice-cream/grocery/gas/transit, blush-peach retail bags/auto
+ *   wrench/cars/phones/schools/churches/salons, mint-teal hotel beds, pink theater clapperboards,
+ *   emerald green banks & jewelry hexagons, and crisp white/red medical).
  * - Warzone Tactical Ops: Dark angled HUD plates with green Buy Station carts, gold loadouts, and cyan exfils.
  * - GTA V Los Santos Classic: Iconic dark circular black-outlined minimap blips.
  */
@@ -36,11 +37,17 @@ object GamePoiIcons {
         POLICE("poi_blip_police"),
         FOOD("poi_blip_food"),
         FAST_FOOD("poi_blip_fast_food"),
+        CAFE("poi_blip_cafe"),
+        ICE_CREAM("poi_blip_ice_cream"),
         NIGHTLIFE("poi_blip_nightlife"),
+        GROCERY("poi_blip_grocery"),
         STORE("poi_blip_store"),
         CLOTHING("poi_blip_clothing"),
         BARBER("poi_blip_barber"),
         ELECTRONICS("poi_blip_electronics"),
+        SCHOOL("poi_blip_school"),
+        CHURCH("poi_blip_church"),
+        CINEMA("poi_blip_cinema"),
         GYM("poi_blip_gym"),
         SAFEHOUSE("poi_blip_safehouse"),
         AIRPORT("poi_blip_airport"),
@@ -69,7 +76,7 @@ object GamePoiIcons {
             // Fuel & EV
             Expression.stop("fuel", BlipCategory.FUEL.imageId),
             Expression.stop("charging_station", BlipCategory.EV_CHARGER.imageId),
-            // Garages / Auto Repair / Car Wash / Dealerships
+            // Garages / Auto Repair / Car Dealerships
             Expression.stop("car_repair", BlipCategory.GARAGE.imageId),
             Expression.stop("car_wash", BlipCategory.GARAGE.imageId),
             Expression.stop("car_parts", BlipCategory.GARAGE.imageId),
@@ -84,7 +91,6 @@ object GamePoiIcons {
             Expression.stop("watches", BlipCategory.JEWELRY.imageId),
             // Medical
             Expression.stop("hospital", BlipCategory.HOSPITAL.imageId),
-            Expression.stop("pharmacy", BlipCategory.HOSPITAL.imageId),
             Expression.stop("clinic", BlipCategory.HOSPITAL.imageId),
             Expression.stop("doctors", BlipCategory.HOSPITAL.imageId),
             Expression.stop("dentist", BlipCategory.HOSPITAL.imageId),
@@ -92,27 +98,40 @@ object GamePoiIcons {
             Expression.stop("police", BlipCategory.POLICE.imageId),
             Expression.stop("courthouse", BlipCategory.POLICE.imageId),
             Expression.stop("fire_station", BlipCategory.POLICE.imageId),
-            // Restaurants / Cafes / Fast Food
+            // Food, Fast Food, Coffee, Ice Cream
             Expression.stop("restaurant", BlipCategory.FOOD.imageId),
-            Expression.stop("cafe", BlipCategory.FOOD.imageId),
-            Expression.stop("bakery", BlipCategory.FOOD.imageId),
-            Expression.stop("ice_cream", BlipCategory.FOOD.imageId),
             Expression.stop("fast_food", BlipCategory.FAST_FOOD.imageId),
             Expression.stop("food_court", BlipCategory.FAST_FOOD.imageId),
+            Expression.stop("cafe", BlipCategory.CAFE.imageId),
+            Expression.stop("coffee", BlipCategory.CAFE.imageId),
+            Expression.stop("ice_cream", BlipCategory.ICE_CREAM.imageId),
+            Expression.stop("bakery", BlipCategory.ICE_CREAM.imageId),
             // Bars / Clubs / Nightlife
             Expression.stop("bar", BlipCategory.NIGHTLIFE.imageId),
             Expression.stop("pub", BlipCategory.NIGHTLIFE.imageId),
             Expression.stop("nightclub", BlipCategory.NIGHTLIFE.imageId),
             Expression.stop("biergarten", BlipCategory.NIGHTLIFE.imageId),
             Expression.stop("casino", BlipCategory.NIGHTLIFE.imageId),
-            // Convenience / Supermarkets / Liquor
-            Expression.stop("supermarket", BlipCategory.STORE.imageId),
-            Expression.stop("grocery", BlipCategory.STORE.imageId),
+            // Grocery / Supermarkets (Shopping Cart)
+            Expression.stop("supermarket", BlipCategory.GROCERY.imageId),
+            Expression.stop("grocery", BlipCategory.GROCERY.imageId),
+            Expression.stop("greengrocer", BlipCategory.GROCERY.imageId),
+            // Retail / General Stores / Drugstores / Florist (Shopping Bag)
             Expression.stop("convenience", BlipCategory.STORE.imageId),
+            Expression.stop("variety_store", BlipCategory.STORE.imageId),
+            Expression.stop("department_store", BlipCategory.STORE.imageId),
+            Expression.stop("mall", BlipCategory.STORE.imageId),
+            Expression.stop("shop", BlipCategory.STORE.imageId),
+            Expression.stop("pharmacy", BlipCategory.STORE.imageId),
+            Expression.stop("chemist", BlipCategory.STORE.imageId),
+            Expression.stop("florist", BlipCategory.STORE.imageId),
+            Expression.stop("hardware", BlipCategory.STORE.imageId),
             Expression.stop("alcohol", BlipCategory.STORE.imageId),
             Expression.stop("beverages", BlipCategory.STORE.imageId),
-            Expression.stop("hardware", BlipCategory.STORE.imageId),
-            // Style: Clothing, Barber, Electronics / Retail
+            Expression.stop("furniture", BlipCategory.STORE.imageId),
+            Expression.stop("gift", BlipCategory.STORE.imageId),
+            Expression.stop("books", BlipCategory.STORE.imageId),
+            // Style: Clothing, Barber, Mobile/Electronics
             Expression.stop("clothes", BlipCategory.CLOTHING.imageId),
             Expression.stop("clothing_store", BlipCategory.CLOTHING.imageId),
             Expression.stop("shoes", BlipCategory.CLOTHING.imageId),
@@ -121,9 +140,17 @@ object GamePoiIcons {
             Expression.stop("beauty", BlipCategory.BARBER.imageId),
             Expression.stop("electronics", BlipCategory.ELECTRONICS.imageId),
             Expression.stop("mobile_phone", BlipCategory.ELECTRONICS.imageId),
-            Expression.stop("department_store", BlipCategory.ELECTRONICS.imageId),
-            Expression.stop("mall", BlipCategory.ELECTRONICS.imageId),
-            Expression.stop("shop", BlipCategory.ELECTRONICS.imageId),
+            Expression.stop("computer", BlipCategory.ELECTRONICS.imageId),
+            // Schools & Churches
+            Expression.stop("school", BlipCategory.SCHOOL.imageId),
+            Expression.stop("college", BlipCategory.SCHOOL.imageId),
+            Expression.stop("university", BlipCategory.SCHOOL.imageId),
+            Expression.stop("library", BlipCategory.SCHOOL.imageId),
+            Expression.stop("place_of_worship", BlipCategory.CHURCH.imageId),
+            Expression.stop("church", BlipCategory.CHURCH.imageId),
+            // Cinema / Theater
+            Expression.stop("cinema", BlipCategory.CINEMA.imageId),
+            Expression.stop("theatre", BlipCategory.CINEMA.imageId),
             // Gym & Sports
             Expression.stop("fitness_centre", BlipCategory.GYM.imageId),
             Expression.stop("sports_centre", BlipCategory.GYM.imageId),
@@ -131,7 +158,7 @@ object GamePoiIcons {
             Expression.stop("pitch", BlipCategory.GYM.imageId),
             Expression.stop("golf_course", BlipCategory.GYM.imageId),
             Expression.stop("swimming_pool", BlipCategory.GYM.imageId),
-            // Safehouse / Hotels
+            // Hotels / Motels / Safehouse (Mint-Teal Bed)
             Expression.stop("lodging", BlipCategory.SAFEHOUSE.imageId),
             Expression.stop("hotel", BlipCategory.SAFEHOUSE.imageId),
             Expression.stop("motel", BlipCategory.SAFEHOUSE.imageId),
@@ -141,17 +168,15 @@ object GamePoiIcons {
             Expression.stop("airport", BlipCategory.AIRPORT.imageId),
             Expression.stop("aerodrome", BlipCategory.AIRPORT.imageId),
             Expression.stop("helipad", BlipCategory.AIRPORT.imageId),
-            // Ammu-Nation / Armory / Outdoor / Tactical
+            // Ammu-Nation / Armory / Sporting
             Expression.stop("weapons", BlipCategory.ARMORY.imageId),
             Expression.stop("hunting", BlipCategory.ARMORY.imageId),
             Expression.stop("outdoor", BlipCategory.ARMORY.imageId),
             Expression.stop("sports", BlipCategory.ARMORY.imageId),
             Expression.stop("bicycle", BlipCategory.ARMORY.imageId),
-            // Landmarks / Parks / Attractions
+            // Landmarks / Parks / Museums
             Expression.stop("park", BlipCategory.LANDMARK.imageId),
             Expression.stop("museum", BlipCategory.LANDMARK.imageId),
-            Expression.stop("cinema", BlipCategory.LANDMARK.imageId),
-            Expression.stop("theatre", BlipCategory.LANDMARK.imageId),
             Expression.stop("attraction", BlipCategory.LANDMARK.imageId),
             Expression.stop("monument", BlipCategory.LANDMARK.imageId),
             Expression.stop("viewpoint", BlipCategory.LANDMARK.imageId),
@@ -178,20 +203,27 @@ object GamePoiIcons {
             "car", "car_rental" -> BlipCategory.CAR_DEALER
             "bank", "atm" -> BlipCategory.BANK
             "jewelry", "pawnbroker", "watches" -> BlipCategory.JEWELRY
-            "hospital", "pharmacy", "clinic", "doctors", "dentist" -> BlipCategory.HOSPITAL
+            "hospital", "clinic", "doctors", "dentist" -> BlipCategory.HOSPITAL
             "police", "courthouse", "fire_station" -> BlipCategory.POLICE
-            "restaurant", "cafe", "bakery", "ice_cream" -> BlipCategory.FOOD
+            "restaurant" -> BlipCategory.FOOD
             "fast_food", "food_court" -> BlipCategory.FAST_FOOD
+            "cafe", "coffee" -> BlipCategory.CAFE
+            "ice_cream", "bakery" -> BlipCategory.ICE_CREAM
             "bar", "pub", "nightclub", "biergarten", "casino" -> BlipCategory.NIGHTLIFE
-            "supermarket", "grocery", "convenience", "alcohol", "beverages", "hardware" -> BlipCategory.STORE
+            "supermarket", "grocery", "greengrocer" -> BlipCategory.GROCERY
+            "convenience", "variety_store", "department_store", "mall", "shop", "pharmacy", "chemist",
+            "florist", "hardware", "alcohol", "beverages", "furniture", "gift", "books" -> BlipCategory.STORE
             "clothes", "clothing_store", "shoes", "boutique" -> BlipCategory.CLOTHING
             "hairdresser", "beauty" -> BlipCategory.BARBER
-            "electronics", "mobile_phone", "department_store", "mall", "shop" -> BlipCategory.ELECTRONICS
+            "electronics", "mobile_phone", "computer" -> BlipCategory.ELECTRONICS
+            "school", "college", "university", "library" -> BlipCategory.SCHOOL
+            "place_of_worship", "church" -> BlipCategory.CHURCH
+            "cinema", "theatre" -> BlipCategory.CINEMA
             "fitness_centre", "sports_centre", "stadium", "pitch", "golf_course", "swimming_pool" -> BlipCategory.GYM
             "lodging", "hotel", "motel", "hostel", "guest_house" -> BlipCategory.SAFEHOUSE
             "airport", "aerodrome", "helipad" -> BlipCategory.AIRPORT
             "weapons", "hunting", "outdoor", "sports", "bicycle" -> BlipCategory.ARMORY
-            "park", "museum", "cinema", "theatre", "attraction", "monument", "viewpoint", "artwork", "theme_park", "zoo" -> BlipCategory.LANDMARK
+            "park", "museum", "attraction", "monument", "viewpoint", "artwork", "theme_park", "zoo" -> BlipCategory.LANDMARK
             "bus", "bus_stop", "rail", "station", "railway", "ferry_terminal" -> BlipCategory.TRANSIT
             "parking" -> BlipCategory.PARKING
             else -> BlipCategory.DEFAULT
@@ -207,7 +239,7 @@ object GamePoiIcons {
 
         return when {
             GameMapThemes.isGta6Theme(theme) -> {
-                drawGta6LeonidaBlip(canvas, cx, cy, category)
+                drawGta6SpeechPinBlip(canvas, cx, cy, category)
                 bmp
             }
             theme.id == GameMapThemes.WARZONE_TACTICAL.id -> {
@@ -222,82 +254,123 @@ object GamePoiIcons {
     }
 
     /**
-     * Exact GTA 6 Leonida / MapGenie icon style:
-     * Flat color-coded rounded squares (or hexagons / standalone silhouettes) with thick #111111 borders
-     * and crisp solid black flat glyphs inside.
+     * Exact Game Maps IRL / GTA 6 Leonida speech-pin badge style:
+     * Compact rounded-square badge with a subtle bottom triangular pointer nub, crisp dark outline,
+     * pastel/vibrant category fill, and bold flat dark glyph.
      */
-    private fun drawGta6LeonidaBlip(canvas: Canvas, cx: Float, cy: Float, category: BlipCategory) {
-        val outlineColor = Color.parseColor("#111111")
+    private fun drawGta6SpeechPinBlip(canvas: Canvas, cx: Float, cy: Float, category: BlipCategory) {
+        val outlineColor = Color.parseColor("#1D222D")
+        val glyphColor = if (category == BlipCategory.HOSPITAL) {
+            Color.parseColor("#E53935")
+        } else {
+            Color.parseColor("#12151C")
+        }
+
         val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = outlineColor
             style = Paint.Style.STROKE
-            strokeWidth = 5.5f
+            strokeWidth = 3.6f
             strokeJoin = Paint.Join.ROUND
         }
 
-        // Special standalone silhouettes (exact match to MapGenie yellow cars & white landmark flowers)
-        if (category == BlipCategory.CAR_DEALER) {
-            drawYellowCarSilhouette(canvas, cx, cy)
-            return
-        }
-        if (category == BlipCategory.LANDMARK) {
-            drawWhiteHibiscusLandmark(canvas, cx, cy)
+        // Special circular pink pin for Movie Theater / Cinema (exact match to Destination Theater!)
+        if (category == BlipCategory.CINEMA) {
+            val pinCy = cy - 4f
+            val pointer = Path().apply {
+                moveTo(cx - 8f, pinCy + 20f)
+                lineTo(cx, pinCy + 32f)
+                lineTo(cx + 8f, pinCy + 20f)
+                close()
+            }
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F279A6") }
+            canvas.drawPath(pointer, fill)
+            canvas.drawPath(pointer, outlinePaint)
+            canvas.drawCircle(cx, pinCy, 25f, fill)
+            canvas.drawCircle(cx, pinCy, 25f, outlinePaint)
+            drawGlyph(canvas, cx, pinCy, category, glyphColor, isWarzone = false)
             return
         }
 
-        // Special emerald green Hexagon for Jewelry / Pawn (exact match to MapGenie green hexagons)
+        // Special Emerald Green Hexagon for Jewelry / Pawn (signature GTA 6 Leonida icon)
         if (category == BlipCategory.JEWELRY) {
-            val hex = regularPolygon(cx, cy, 31f, 6, -90.0)
+            val hex = regularPolygon(cx, cy - 2f, 28f, 6, -90.0)
             canvas.drawPath(hex, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#4FC86E") })
             canvas.drawPath(hex, outlinePaint)
-            drawGlyph(canvas, cx, cy, category, outlineColor, isWarzone = false)
+            drawGlyph(canvas, cx, cy - 2f, category, glyphColor, isWarzone = false)
             return
         }
 
-        // Standard GTA 6 rounded-square badge with color-coded fill
+        // Exact Game Maps IRL category fill palette
         val badgeColor = when (category) {
-            BlipCategory.CLOTHING, BlipCategory.BARBER, BlipCategory.ELECTRONICS, BlipCategory.ARMORY ->
-                Color.parseColor("#F4CFC4") // Blush Peach (Style & Ammu-Nation)
+            // Cool Ice-Blue-White (Dining, Fast Food, Coffee, Ice Cream, Grocery, Gas, EV, Bars, Transit)
+            BlipCategory.FOOD, BlipCategory.FAST_FOOD, BlipCategory.CAFE, BlipCategory.ICE_CREAM,
+            BlipCategory.GROCERY, BlipCategory.FUEL, BlipCategory.EV_CHARGER,
+            BlipCategory.NIGHTLIFE, BlipCategory.TRANSIT, BlipCategory.PARKING, BlipCategory.AIRPORT ->
+                Color.parseColor("#DCE6F5")
+
+            // Mint-Teal (Hotels, Motels, Inns / Safehouses — exact Hampton Inn / Motel 6 color!)
+            BlipCategory.SAFEHOUSE ->
+                Color.parseColor("#4DD4B4")
+
+            // Emerald Green (Banks / ATMs)
             BlipCategory.BANK ->
-                Color.parseColor("#4FC86E") // Emerald Green (Banks / Money)
-            BlipCategory.GARAGE, BlipCategory.SAFEHOUSE ->
-                Color.parseColor("#32C9BA") // Mint-Teal (Garages & Properties)
-            BlipCategory.GYM ->
-                Color.parseColor("#DFE3FA") // Soft Periwinkle-White
+                Color.parseColor("#4FC86E")
+
+            // Crisp White (Hospitals & Landmarks)
+            BlipCategory.HOSPITAL, BlipCategory.LANDMARK ->
+                Color.WHITE
+
+            // Sky Blue (Police / Fire)
             BlipCategory.POLICE ->
-                Color.parseColor("#54ACE8") // Law Blue
+                Color.parseColor("#5BB0EE")
+
+            // Soft Periwinkle (Gym / Sports)
+            BlipCategory.GYM ->
+                Color.parseColor("#DDE2FA")
+
+            // Blush Peach (Stores, Auto Repair, Car Dealers, Electronics, Schools, Churches, Salons, Clothing, Armory, Default)
             else ->
-                Color.WHITE                 // Crisp White (Food, Bars, Gas, EV, Stores, Transit, Medical)
+                Color.parseColor("#F6DDD5")
         }
 
-        val rect = RectF(cx - 28f, cy - 28f, cx + 28f, cy + 28f)
-        canvas.drawRoundRect(rect, 11f, 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = badgeColor })
-        canvas.drawRoundRect(rect, 11f, 11f, outlinePaint)
+        val boxTop = cy - 30f
+        val boxBottom = cy + 20f
+        val boxLeft = cx - 25f
+        val boxRight = cx + 25f
+        val glyphCenterY = (boxTop + boxBottom) / 2f
 
-        val glyphColor = if (category == BlipCategory.HOSPITAL) {
-            Color.parseColor("#E53935") // Crisp Red Cross on White GTA 6 badge
-        } else {
-            outlineColor
+        // Unified speech-pin path (rounded square + small centered bottom pointer tip)
+        val badgePath = Path().apply {
+            val r = 9f
+            moveTo(boxLeft + r, boxTop)
+            lineTo(boxRight - r, boxTop)
+            quadTo(boxRight, boxTop, boxRight, boxTop + r)
+            lineTo(boxRight, boxBottom - r)
+            quadTo(boxRight, boxBottom, boxRight - r, boxBottom)
+            lineTo(cx + 6.5f, boxBottom)
+            lineTo(cx, boxBottom + 8.5f)
+            lineTo(cx - 6.5f, boxBottom)
+            lineTo(boxLeft + r, boxBottom)
+            quadTo(boxLeft, boxBottom, boxLeft, boxBottom - r)
+            lineTo(boxLeft, boxTop + r)
+            quadTo(boxLeft, boxTop, boxLeft + r, boxTop)
+            close()
         }
-        drawGlyph(canvas, cx, cy, category, glyphColor, isWarzone = false)
 
-        // Purchasable Garage mini green "$" corner badge (signature GTA 6 icon detail!)
-        if (category == BlipCategory.GARAGE) {
-            val bx = cx + 24f
-            val by = cy - 23f
-            canvas.drawCircle(bx, by, 10.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#4FC86E") })
-            canvas.drawCircle(bx, by, 10.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = outlineColor
-                style = Paint.Style.STROKE
-                strokeWidth = 3f
-            })
-            drawCenteredLetter(canvas, bx, by, "$", outlineColor, 14f)
-        }
+        // Subtle drop shadow for crisp lift off the map
+        canvas.drawPath(
+            Path(badgePath).apply { offset(0f, 2f) },
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(65, 0, 0, 0) }
+        )
+        canvas.drawPath(badgePath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = badgeColor })
+        canvas.drawPath(badgePath, outlinePaint)
+
+        drawGlyph(canvas, cx, glyphCenterY, category, glyphColor, isWarzone = false)
     }
 
     private fun drawWarzoneTacticalBlip(canvas: Canvas, cx: Float, cy: Float, category: BlipCategory) {
         val glyphColor = when (category) {
-            BlipCategory.STORE, BlipCategory.BANK, BlipCategory.JEWELRY -> Color.parseColor("#69F0AE")
+            BlipCategory.GROCERY, BlipCategory.STORE, BlipCategory.BANK, BlipCategory.JEWELRY -> Color.parseColor("#69F0AE")
             BlipCategory.HOSPITAL -> Color.parseColor("#FF5252")
             BlipCategory.POLICE, BlipCategory.ARMORY -> Color.parseColor("#F5A623")
             BlipCategory.AIRPORT, BlipCategory.TRANSIT, BlipCategory.PARKING -> Color.parseColor("#00E5FF")
@@ -306,8 +379,8 @@ object GamePoiIcons {
         }
 
         val plate = Path().apply {
-            val r = 30f
-            val cut = 10f
+            val r = 28f
+            val cut = 9f
             moveTo(cx - r + cut, cy - r)
             lineTo(cx + r - cut, cy - r)
             lineTo(cx + r, cy - r + cut)
@@ -322,7 +395,7 @@ object GamePoiIcons {
         canvas.drawPath(plate, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = glyphColor
             style = Paint.Style.STROKE
-            strokeWidth = 4.2f
+            strokeWidth = 3.8f
         })
         drawGlyph(canvas, cx, cy, category, glyphColor, isWarzone = true)
     }
@@ -333,73 +406,20 @@ object GamePoiIcons {
             BlipCategory.BANK, BlipCategory.JEWELRY, BlipCategory.SAFEHOUSE -> Color.parseColor("#4ADE80")
             BlipCategory.POLICE -> Color.parseColor("#60A5FA")
             BlipCategory.GARAGE, BlipCategory.FUEL, BlipCategory.EV_CHARGER, BlipCategory.CAR_DEALER -> Color.parseColor("#FACC15")
-            BlipCategory.NIGHTLIFE -> Color.parseColor("#E879F9")
-            BlipCategory.FOOD, BlipCategory.FAST_FOOD -> Color.parseColor("#FB923C")
+            BlipCategory.NIGHTLIFE, BlipCategory.CINEMA -> Color.parseColor("#E879F9")
+            BlipCategory.FOOD, BlipCategory.FAST_FOOD, BlipCategory.CAFE, BlipCategory.ICE_CREAM -> Color.parseColor("#FB923C")
             BlipCategory.ARMORY -> Color.parseColor("#F87171")
             else -> Color.WHITE
         }
 
-        canvas.drawCircle(cx, cy, 32f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK })
-        canvas.drawCircle(cx, cy, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(245, 20, 22, 27) })
-        canvas.drawCircle(cx, cy, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        canvas.drawCircle(cx, cy, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK })
+        canvas.drawCircle(cx, cy, 26.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(245, 20, 22, 27) })
+        canvas.drawCircle(cx, cy, 26.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.STROKE
-            strokeWidth = 2.6f
+            strokeWidth = 2.4f
         })
         drawGlyph(canvas, cx, cy, category, glyphColor, isWarzone = false)
-    }
-
-    private fun drawYellowCarSilhouette(canvas: Canvas, cx: Float, cy: Float) {
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FAD146") }
-        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#111111")
-            style = Paint.Style.STROKE
-            strokeWidth = 5f
-            strokeJoin = Paint.Join.ROUND
-        }
-        // Compact front-facing car silhouette with roof, windshield, and wheels
-        val carBody = Path().apply {
-            moveTo(cx - 24f, cy - 2f)
-            lineTo(cx - 17f, cy - 19f)
-            lineTo(cx + 17f, cy - 19f)
-            lineTo(cx + 24f, cy - 2f)
-            lineTo(cx + 28f, cy + 2f)
-            lineTo(cx + 28f, cy + 16f)
-            lineTo(cx - 28f, cy + 16f)
-            lineTo(cx - 28f, cy + 2f)
-            close()
-        }
-        // Tires
-        val tire = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#111111") }
-        canvas.drawRoundRect(RectF(cx - 25f, cy + 10f, cx - 12f, cy + 24f), 4f, 4f, tire)
-        canvas.drawRoundRect(RectF(cx + 12f, cy + 10f, cx + 25f, cy + 24f), 4f, 4f, tire)
-        canvas.drawPath(carBody, fill)
-        canvas.drawPath(carBody, stroke)
-        // Windshield & headlights
-        val dark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#111111") }
-        canvas.drawRoundRect(RectF(cx - 14f, cy - 13f, cx + 14f, cy - 2f), 3f, 3f, dark)
-        canvas.drawCircle(cx - 16f, cy + 7f, 3.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        canvas.drawCircle(cx + 16f, cy + 7f, 3.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-    }
-
-    private fun drawWhiteHibiscusLandmark(canvas: Canvas, cx: Float, cy: Float) {
-        val black = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#111111") }
-        val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        // 6-petal crisp landmark flower matching MapGenie's Ocean Beach markers
-        for (i in 0 until 6) {
-            val angle = Math.toRadians(i * 60.0)
-            val px = cx + (15f * cos(angle)).toFloat()
-            val py = cy + (15f * sin(angle)).toFloat()
-            canvas.drawCircle(px, py, 12.5f, black)
-        }
-        for (i in 0 until 6) {
-            val angle = Math.toRadians(i * 60.0)
-            val px = cx + (15f * cos(angle)).toFloat()
-            val py = cy + (15f * sin(angle)).toFloat()
-            canvas.drawCircle(px, py, 8.2f, white)
-        }
-        canvas.drawCircle(cx, cy, 6.5f, black)
-        canvas.drawCircle(cx, cy, 3f, white)
     }
 
     private fun regularPolygon(cx: Float, cy: Float, radius: Float, sides: Int, startDeg: Double): Path {
@@ -429,264 +449,332 @@ object GamePoiIcons {
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
             style = Paint.Style.STROKE
-            strokeWidth = 4.0f
+            strokeWidth = 3.2f
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
         val cutout = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = Color.WHITE
+            this.color = Color.parseColor("#DCE6F5")
             style = Paint.Style.FILL
         }
 
         when (category) {
             BlipCategory.FUEL -> {
-                canvas.drawRoundRect(RectF(cx - 13f, cy - 16f, cx + 5f, cy + 16f), 3.5f, 3.5f, fill)
-                canvas.drawRect(cx - 9f, cy - 12f, cx + 1f, cy - 3f, cutout)
+                canvas.drawRoundRect(RectF(cx - 11f, cy - 13f, cx + 4f, cy + 13f), 3f, 3f, fill)
+                canvas.drawRect(cx - 8f, cy - 10f, cx + 1f, cy - 2f, cutout)
                 val hose = Path().apply {
-                    moveTo(cx + 5f, cy - 7f)
-                    lineTo(cx + 12f, cy - 7f)
-                    lineTo(cx + 12f, cy + 9f)
-                    lineTo(cx + 16f, cy + 9f)
-                    lineTo(cx + 16f, cy - 12f)
+                    moveTo(cx + 4f, cy - 6f)
+                    lineTo(cx + 10f, cy - 6f)
+                    lineTo(cx + 10f, cy + 7f)
+                    lineTo(cx + 13f, cy + 7f)
+                    lineTo(cx + 13f, cy - 10f)
                 }
                 canvas.drawPath(hose, stroke)
             }
 
             BlipCategory.EV_CHARGER -> {
-                // Crisp Lightning Bolt (Electric Charger)
                 val bolt = Path().apply {
-                    moveTo(cx + 3f, cy - 18f)
-                    lineTo(cx - 11f, cy + 2f)
-                    lineTo(cx - 1f, cy + 2f)
-                    lineTo(cx - 5f, cy + 18f)
-                    lineTo(cx + 12f, cy - 3f)
-                    lineTo(cx + 2f, cy - 3f)
+                    moveTo(cx + 2f, cy - 14f)
+                    lineTo(cx - 9f, cy + 1f)
+                    lineTo(cx - 1f, cy + 1f)
+                    lineTo(cx - 4f, cy + 14f)
+                    lineTo(cx + 10f, cy - 2f)
+                    lineTo(cx + 2f, cy - 2f)
                     close()
                 }
                 canvas.drawPath(bolt, fill)
             }
 
             BlipCategory.GARAGE -> {
-                // Garage roof arch + car bay (exact GTA 6 Purchasable Garage look!)
-                val arch = Path().apply {
-                    moveTo(cx - 16f, cy - 5f)
-                    lineTo(cx, cy - 16f)
-                    lineTo(cx + 16f, cy - 5f)
-                }
-                canvas.drawPath(arch, stroke)
-                canvas.drawRoundRect(RectF(cx - 13f, cy - 1f, cx + 13f, cy + 13f), 4f, 4f, fill)
-                canvas.drawRect(cx - 9f, cy + 3f, cx + 9f, cy + 6.5f, cutout)
+                // Crossed Wrench & Screwdriver (exact match to Lowry Tire / All Tune & Lube!)
+                stroke.strokeWidth = 3.8f
+                canvas.drawLine(cx - 11f, cy + 11f, cx + 11f, cy - 11f, stroke)
+                canvas.drawLine(cx - 11f, cy - 11f, cx + 11f, cy + 11f, stroke)
+                canvas.drawCircle(cx - 11f, cy - 11f, 4.2f, fill)
+                canvas.drawCircle(cx + 11f, cy + 11f, 4.2f, fill)
+                canvas.drawCircle(cx + 11f, cy - 11f, 3.8f, fill)
             }
 
             BlipCategory.CAR_DEALER -> {
-                // Car icon inside Warzone/GTA V frame
-                canvas.drawRoundRect(RectF(cx - 14f, cy - 6f, cx + 14f, cy + 9f), 4f, 4f, fill)
-                canvas.drawCircle(cx - 8f, cy + 12f, 4f, fill)
-                canvas.drawCircle(cx + 8f, cy + 12f, 4f, fill)
+                // Front-facing Car (exact match to Stronsnider Chevrolet!)
+                val roof = Path().apply {
+                    moveTo(cx - 11f, cy - 2f)
+                    lineTo(cx - 8f, cy - 10f)
+                    lineTo(cx + 8f, cy - 10f)
+                    lineTo(cx + 11f, cy - 2f)
+                    close()
+                }
+                canvas.drawPath(roof, fill)
+                canvas.drawRoundRect(RectF(cx - 15f, cy - 3f, cx + 15f, cy + 7f), 3.5f, 3.5f, fill)
+                canvas.drawRect(cx - 12f, cy + 7f, cx - 6f, cy + 12f, fill)
+                canvas.drawRect(cx + 6f, cy + 7f, cx + 12f, cy + 12f, fill)
+                val hl = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.parseColor("#F6DDD5") }
+                canvas.drawCircle(cx - 9f, cy + 2f, 2.3f, hl)
+                canvas.drawCircle(cx + 9f, cy + 2f, 2.3f, hl)
             }
 
             BlipCategory.BANK -> {
-                drawCenteredLetter(canvas, cx, cy, "$", color, 36f)
+                drawCenteredLetter(canvas, cx, cy, "$", color, 30f)
             }
 
             BlipCategory.JEWELRY -> {
-                // Faceted Diamond (exact MapGenie High-End Jewelry emblem!)
                 val diamond = Path().apply {
-                    moveTo(cx - 10f, cy - 13f)
-                    lineTo(cx + 10f, cy - 13f)
-                    lineTo(cx + 17f, cy - 3f)
-                    lineTo(cx, cy + 16f)
-                    lineTo(cx - 17f, cy - 3f)
+                    moveTo(cx - 9f, cy - 11f)
+                    lineTo(cx + 9f, cy - 11f)
+                    lineTo(cx + 15f, cy - 2f)
+                    lineTo(cx, cy + 14f)
+                    lineTo(cx - 15f, cy - 2f)
                     close()
                 }
                 canvas.drawPath(diamond, fill)
-                val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                canvas.drawLine(cx - 12f, cy - 2f, cx + 12f, cy - 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     this.color = Color.parseColor("#4FC86E")
-                    strokeWidth = 2.4f
-                }
-                canvas.drawLine(cx - 14f, cy - 3f, cx + 14f, cy - 3f, line)
+                    strokeWidth = 2.2f
+                })
             }
 
             BlipCategory.HOSPITAL -> {
-                canvas.drawRoundRect(RectF(cx - 5.5f, cy - 16f, cx + 5.5f, cy + 16f), 2.5f, 2.5f, fill)
-                canvas.drawRoundRect(RectF(cx - 16f, cy - 5.5f, cx + 16f, cy + 5.5f), 2.5f, 2.5f, fill)
+                canvas.drawRoundRect(RectF(cx - 4.5f, cy - 13f, cx + 4.5f, cy + 13f), 2f, 2f, fill)
+                canvas.drawRoundRect(RectF(cx - 13f, cy - 4.5f, cx + 13f, cy + 4.5f), 2f, 2f, fill)
             }
 
             BlipCategory.POLICE -> {
                 val shield = Path().apply {
-                    moveTo(cx, cy - 17f)
-                    lineTo(cx + 14f, cy - 11f)
-                    lineTo(cx + 12f, cy + 4f)
-                    lineTo(cx, cy + 17f)
-                    lineTo(cx - 12f, cy + 4f)
-                    lineTo(cx - 14f, cy - 11f)
+                    moveTo(cx, cy - 14f)
+                    lineTo(cx + 11f, cy - 9f)
+                    lineTo(cx + 10f, cy + 3f)
+                    lineTo(cx, cy + 14f)
+                    lineTo(cx - 10f, cy + 3f)
+                    lineTo(cx - 11f, cy - 9f)
                     close()
                 }
                 canvas.drawPath(shield, fill)
-                canvas.drawCircle(cx, cy - 1f, 4.5f, cutout)
+                canvas.drawCircle(cx, cy - 1f, 3.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE })
             }
 
             BlipCategory.FOOD -> {
-                // Crisp Fork (left) + Knife (right) — exact match to MapGenie Street Food / Cafes!
-                stroke.strokeWidth = 3.6f
-                // Fork tines + handle
-                canvas.drawLine(cx - 11f, cy - 15f, cx - 11f, cy - 3f, stroke)
-                canvas.drawLine(cx - 7f, cy - 15f, cx - 7f, cy - 3f, stroke)
-                canvas.drawLine(cx - 3f, cy - 15f, cx - 3f, cy - 3f, stroke)
-                canvas.drawLine(cx - 11f, cy - 3f, cx - 3f, cy - 3f, stroke)
-                canvas.drawLine(cx - 7f, cy - 3f, cx - 7f, cy + 16f, stroke)
-                // Knife blade + handle
-                val knife = Path().apply {
-                    moveTo(cx + 6f, cy - 16f)
-                    lineTo(cx + 12f, cy - 10f)
-                    lineTo(cx + 12f, cy + 2f)
-                    lineTo(cx + 6f, cy + 2f)
-                    close()
-                }
-                canvas.drawPath(knife, fill)
-                canvas.drawLine(cx + 8.5f, cy + 1f, cx + 8.5f, cy + 16f, stroke)
+                // Fork + Plate + Knife (exact match to Denny's, Kanpai, Dragon Express, Kacha Thai, Liason!)
+                stroke.strokeWidth = 2.8f
+                canvas.drawCircle(cx, cy + 1f, 7.2f, stroke)
+                canvas.drawCircle(cx, cy + 1f, 3.5f, fill)
+                // Fork left
+                canvas.drawLine(cx - 13f, cy - 12f, cx - 13f, cy + 12f, stroke)
+                canvas.drawLine(cx - 15.5f, cy - 12f, cx - 15.5f, cy - 4f, stroke)
+                canvas.drawLine(cx - 10.5f, cy - 12f, cx - 10.5f, cy - 4f, stroke)
+                // Knife right
+                canvas.drawLine(cx + 13f, cy - 12f, cx + 13f, cy + 12f, stroke)
+                canvas.drawRect(cx + 12f, cy - 12f, cx + 15.5f, cy - 1f, fill)
             }
 
             BlipCategory.FAST_FOOD -> {
-                // Stylized Burger
-                canvas.drawArc(RectF(cx - 15f, cy - 15f, cx + 15f, cy + 3f), 180f, 180f, true, fill)
-                canvas.drawRoundRect(RectF(cx - 16f, cy - 2f, cx + 16f, cy + 4.5f), 2.5f, 2.5f, fill)
-                canvas.drawRoundRect(RectF(cx - 14f, cy + 7f, cx + 14f, cy + 14f), 3.5f, 3.5f, fill)
+                // Burger (exact match to Burger King, Subway, Taco Bell, Phat Phillies!)
+                canvas.drawArc(RectF(cx - 13f, cy - 13f, cx + 13f, cy + 2f), 180f, 180f, true, fill)
+                canvas.drawRoundRect(RectF(cx - 14f, cy - 1.5f, cx + 14f, cy + 3.5f), 2f, 2f, fill)
+                canvas.drawRoundRect(RectF(cx - 12f, cy + 5.5f, cx + 12f, cy + 11.5f), 3f, 3f, fill)
+            }
+
+            BlipCategory.CAFE -> {
+                // To-Go Coffee Cup (exact match to Starbucks!)
+                canvas.drawRoundRect(RectF(cx - 11f, cy - 12f, cx + 11f, cy - 7.5f), 2f, 2f, fill)
+                canvas.drawRect(cx - 8f, cy - 15f, cx + 8f, cy - 12f, fill)
+                val cup = Path().apply {
+                    moveTo(cx - 9.5f, cy - 6.5f)
+                    lineTo(cx + 9.5f, cy - 6.5f)
+                    lineTo(cx + 7f, cy + 13f)
+                    lineTo(cx - 7f, cy + 13f)
+                    close()
+                }
+                canvas.drawPath(cup, fill)
+                canvas.drawRect(cx - 8f, cy - 1f, cx + 8f, cy + 4.5f, cutout)
+            }
+
+            BlipCategory.ICE_CREAM -> {
+                // Soft-Serve Ice Cream Cone (exact match to DQ Grill & Chill!)
+                canvas.drawCircle(cx, cy - 7f, 6.5f, fill)
+                canvas.drawCircle(cx - 4.5f, cy - 3.5f, 4.5f, fill)
+                canvas.drawCircle(cx + 4.5f, cy - 3.5f, 4.5f, fill)
+                val cone = Path().apply {
+                    moveTo(cx - 6.5f, cy + 1f)
+                    lineTo(cx + 6.5f, cy + 1f)
+                    lineTo(cx, cy + 15f)
+                    close()
+                }
+                canvas.drawPath(cone, fill)
             }
 
             BlipCategory.NIGHTLIFE -> {
-                // Crisp Martini Cocktail Glass (exact match to MapGenie Bar / Club icons!)
                 val glass = Path().apply {
-                    moveTo(cx - 15f, cy - 14f)
-                    lineTo(cx + 15f, cy - 14f)
+                    moveTo(cx - 12f, cy - 11f)
+                    lineTo(cx + 12f, cy - 11f)
                     lineTo(cx, cy + 2f)
                     close()
                 }
                 canvas.drawPath(glass, fill)
-                canvas.drawLine(cx, cy + 1f, cx, cy + 15f, stroke)
-                canvas.drawLine(cx - 9f, cy + 15f, cx + 9f, cy + 15f, stroke)
+                canvas.drawLine(cx, cy + 1f, cx, cy + 12f, stroke)
+                canvas.drawLine(cx - 7f, cy + 12f, cx + 7f, cy + 12f, stroke)
+            }
+
+            BlipCategory.GROCERY -> {
+                // Shopping Cart (exact match to Food Lion & Warzone Buy Station!)
+                val cart = Path().apply {
+                    moveTo(cx - 14f, cy - 10f)
+                    lineTo(cx - 9f, cy - 10f)
+                    lineTo(cx - 5f, cy + 4f)
+                    lineTo(cx + 11f, cy + 4f)
+                    lineTo(cx + 14f, cy - 6f)
+                    lineTo(cx - 7f, cy - 6f)
+                }
+                canvas.drawPath(cart, stroke)
+                canvas.drawCircle(cx - 3.5f, cy + 10.5f, 3.2f, fill)
+                canvas.drawCircle(cx + 8.5f, cy + 10.5f, 3.2f, fill)
             }
 
             BlipCategory.STORE -> {
                 if (isWarzone) {
-                    // Iconic Warzone Buy Station Shopping Cart!
                     val cart = Path().apply {
-                        moveTo(cx - 16f, cy - 11f)
-                        lineTo(cx - 10f, cy - 11f)
-                        lineTo(cx - 6f, cy + 5f)
-                        lineTo(cx + 13f, cy + 5f)
-                        lineTo(cx + 16f, cy - 6f)
-                        lineTo(cx - 8f, cy - 6f)
+                        moveTo(cx - 14f, cy - 10f)
+                        lineTo(cx - 9f, cy - 10f)
+                        lineTo(cx - 5f, cy + 4f)
+                        lineTo(cx + 11f, cy + 4f)
+                        lineTo(cx + 14f, cy - 6f)
+                        lineTo(cx - 7f, cy - 6f)
                     }
                     canvas.drawPath(cart, stroke)
-                    canvas.drawCircle(cx - 4f, cy + 13f, 3.8f, fill)
-                    canvas.drawCircle(cx + 10f, cy + 13f, 3.8f, fill)
+                    canvas.drawCircle(cx - 3.5f, cy + 10.5f, 3.2f, fill)
+                    canvas.drawCircle(cx + 8.5f, cy + 10.5f, 3.2f, fill)
                 } else {
-                    // GTA 6 Convenience Storefront awning + door
-                    canvas.drawRoundRect(RectF(cx - 15f, cy - 14f, cx + 15f, cy - 5f), 3f, 3f, fill)
-                    canvas.drawRect(cx - 13f, cy - 3f, cx + 13f, cy + 14f, fill)
-                    canvas.drawRect(cx - 4f, cy + 3f, cx + 4f, cy + 14f, cutout)
+                    // Shopping Bag (exact match to Family Dollar, Big Lots, Rite Aid, Dollar Tree, Bland's Florist!)
+                    canvas.drawRoundRect(RectF(cx - 12f, cy - 5f, cx + 12f, cy + 13f), 3f, 3f, fill)
+                    canvas.drawArc(RectF(cx - 6.5f, cy - 14f, cx + 6.5f, cy - 1f), 180f, 180f, false, stroke)
                 }
             }
 
             BlipCategory.CLOTHING -> {
-                // Crisp T-Shirt (exact match to MapGenie Casual & Street!)
                 val shirt = Path().apply {
-                    moveTo(cx - 6f, cy - 14f)
-                    lineTo(cx + 6f, cy - 14f)
-                    lineTo(cx + 17f, cy - 6f)
-                    lineTo(cx + 13f, cy + 2f)
-                    lineTo(cx + 9f, cy - 1f)
-                    lineTo(cx + 9f, cy + 15f)
-                    lineTo(cx - 9f, cy + 15f)
-                    lineTo(cx - 9f, cy - 1f)
-                    lineTo(cx - 13f, cy + 2f)
-                    lineTo(cx - 17f, cy - 6f)
+                    moveTo(cx - 5f, cy - 12f)
+                    lineTo(cx + 5f, cy - 12f)
+                    lineTo(cx + 14f, cy - 5f)
+                    lineTo(cx + 11f, cy + 2f)
+                    lineTo(cx + 7.5f, cy - 1f)
+                    lineTo(cx + 7.5f, cy + 12f)
+                    lineTo(cx - 7.5f, cy + 12f)
+                    lineTo(cx - 7.5f, cy - 1f)
+                    lineTo(cx - 11f, cy + 2f)
+                    lineTo(cx - 14f, cy - 5f)
                     close()
                 }
                 canvas.drawPath(shirt, fill)
             }
 
             BlipCategory.BARBER -> {
-                // Crisp Scissors (exact match to MapGenie Hair & Beauty!)
-                stroke.strokeWidth = 3.8f
-                canvas.drawLine(cx - 10f, cy + 10f, cx + 13f, cy - 13f, stroke)
-                canvas.drawLine(cx + 10f, cy + 10f, cx - 13f, cy - 13f, stroke)
-                canvas.drawCircle(cx - 11f, cy + 12f, 5.5f, stroke)
-                canvas.drawCircle(cx + 11f, cy + 12f, 5.5f, stroke)
+                stroke.strokeWidth = 3.2f
+                canvas.drawLine(cx - 8f, cy + 8f, cx + 11f, cy - 11f, stroke)
+                canvas.drawLine(cx + 8f, cy + 8f, cx - 11f, cy - 11f, stroke)
+                canvas.drawCircle(cx - 9f, cy + 10f, 4.5f, stroke)
+                canvas.drawCircle(cx + 9f, cy + 10f, 4.5f, stroke)
             }
 
             BlipCategory.ELECTRONICS -> {
-                // Crisp Headphones (exact match to MapGenie Electronics!)
-                stroke.strokeWidth = 4.2f
-                canvas.drawArc(RectF(cx - 14f, cy - 14f, cx + 14f, cy + 14f), 180f, 180f, false, stroke)
-                canvas.drawRoundRect(RectF(cx - 16f, cy - 1f, cx - 8f, cy + 14f), 4f, 4f, fill)
-                canvas.drawRoundRect(RectF(cx + 8f, cy - 1f, cx + 16f, cy + 14f), 4f, 4f, fill)
+                // Smartphone (exact match to Boost Mobile!)
+                canvas.drawRoundRect(RectF(cx - 8.5f, cy - 14f, cx + 8.5f, cy + 14f), 3f, 3f, fill)
+                canvas.drawRect(cx - 6f, cy - 10f, cx + 6f, cy + 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.color = Color.parseColor("#F6DDD5")
+                })
+                canvas.drawCircle(cx, cy + 11f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.color = Color.parseColor("#F6DDD5")
+                })
+            }
+
+            BlipCategory.SCHOOL -> {
+                // Graduation Cap (exact match to Blandford Elementary School!)
+                val cap = Path().apply {
+                    moveTo(cx, cy - 11f)
+                    lineTo(cx + 15f, cy - 3f)
+                    lineTo(cx, cy + 4f)
+                    lineTo(cx - 15f, cy - 3f)
+                    close()
+                }
+                canvas.drawPath(cap, fill)
+                canvas.drawRoundRect(RectF(cx - 8f, cy + 1f, cx + 8f, cy + 10f), 2.5f, 2.5f, fill)
+                canvas.drawLine(cx + 13f, cy - 2f, cx + 13f, cy + 8f, stroke)
+            }
+
+            BlipCategory.CHURCH -> {
+                // Bold Cross (exact match to Bethany Baptist Church!)
+                canvas.drawRect(cx - 3f, cy - 13f, cx + 3f, cy + 13f, fill)
+                canvas.drawRect(cx - 10f, cy - 7f, cx + 10f, cy - 1.5f, fill)
+            }
+
+            BlipCategory.CINEMA -> {
+                // Movie Clapperboard (exact match to Destination Theater!)
+                canvas.drawRoundRect(RectF(cx - 12f, cy - 5f, cx + 12f, cy + 11f), 2.5f, 2.5f, fill)
+                canvas.drawRoundRect(RectF(cx - 12f, cy - 12f, cx + 12f, cy - 6f), 2f, 2f, fill)
+                val stripe = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.color = Color.parseColor("#F279A6")
+                    strokeWidth = 2.6f
+                }
+                canvas.drawLine(cx - 5f, cy - 12f, cx - 2f, cy - 6f, stripe)
+                canvas.drawLine(cx + 3f, cy - 12f, cx + 6f, cy - 6f, stripe)
             }
 
             BlipCategory.GYM -> {
-                // Crisp Dumbbell (exact match to MapGenie Gym!)
-                stroke.strokeWidth = 4.5f
-                canvas.drawLine(cx - 14f, cy, cx + 14f, cy, stroke)
-                canvas.drawRoundRect(RectF(cx - 17f, cy - 10f, cx - 9f, cy + 10f), 3f, 3f, fill)
-                canvas.drawRoundRect(RectF(cx + 9f, cy - 10f, cx + 17f, cy + 10f), 3f, 3f, fill)
+                stroke.strokeWidth = 3.8f
+                canvas.drawLine(cx - 12f, cy, cx + 12f, cy, stroke)
+                canvas.drawRoundRect(RectF(cx - 15f, cy - 8f, cx - 8f, cy + 8f), 2.5f, 2.5f, fill)
+                canvas.drawRoundRect(RectF(cx + 8f, cy - 8f, cx + 15f, cy + 8f), 2.5f, 2.5f, fill)
             }
 
             BlipCategory.SAFEHOUSE -> {
-                val roof = Path().apply {
-                    moveTo(cx, cy - 16f)
-                    lineTo(cx + 16f, cy - 1f)
-                    lineTo(cx - 16f, cy - 1f)
-                    close()
-                }
-                canvas.drawPath(roof, fill)
-                canvas.drawRect(cx - 11f, cy - 1f, cx + 11f, cy + 15f, fill)
-                canvas.drawRect(cx - 3.5f, cy + 5f, cx + 3.5f, cy + 15f, cutout)
+                // Hotel Bed (exact match to Hampton Inn, Rodeway Inn, Motel 6, Travel Inn!)
+                stroke.strokeWidth = 3.2f
+                canvas.drawLine(cx - 14f, cy - 8f, cx - 14f, cy + 10f, stroke) // Headboard
+                canvas.drawLine(cx - 14f, cy + 5f, cx + 14f, cy + 5f, stroke)  // Bed frame
+                canvas.drawLine(cx + 14f, cy + 1f, cx + 14f, cy + 10f, stroke) // Footboard
+                canvas.drawCircle(cx - 8f, cy - 1f, 3.2f, fill)                 // Pillow
+                canvas.drawRoundRect(RectF(cx - 3f, cy - 4f, cx + 13f, cy + 4f), 3f, 3f, fill) // Blanket
             }
 
             BlipCategory.AIRPORT -> {
                 val jet = Path().apply {
-                    moveTo(cx, cy - 17f)
-                    lineTo(cx + 4f, cy - 5f)
-                    lineTo(cx + 17f, cy + 2f)
-                    lineTo(cx + 17f, cy + 6f)
-                    lineTo(cx + 4f, cy + 4f)
-                    lineTo(cx + 4f, cy + 12f)
-                    lineTo(cx + 9f, cy + 16f)
-                    lineTo(cx + 9f, cy + 18f)
-                    lineTo(cx, cy + 16f)
-                    lineTo(cx - 9f, cy + 18f)
-                    lineTo(cx - 9f, cy + 16f)
-                    lineTo(cx - 4f, cy + 12f)
-                    lineTo(cx - 4f, cy + 4f)
-                    lineTo(cx - 17f, cy + 6f)
-                    lineTo(cx - 17f, cy + 2f)
-                    lineTo(cx - 4f, cy - 5f)
+                    moveTo(cx, cy - 14f)
+                    lineTo(cx + 3.5f, cy - 4f)
+                    lineTo(cx + 14f, cy + 2f)
+                    lineTo(cx + 14f, cy + 5f)
+                    lineTo(cx + 3.5f, cy + 3.5f)
+                    lineTo(cx + 3.5f, cy + 10f)
+                    lineTo(cx + 7.5f, cy + 13f)
+                    lineTo(cx + 7.5f, cy + 15f)
+                    lineTo(cx, cy + 13f)
+                    lineTo(cx - 7.5f, cy + 15f)
+                    lineTo(cx - 7.5f, cy + 13f)
+                    lineTo(cx - 3.5f, cy + 10f)
+                    lineTo(cx - 3.5f, cy + 3.5f)
+                    lineTo(cx - 14f, cy + 5f)
+                    lineTo(cx - 14f, cy + 2f)
+                    lineTo(cx - 3.5f, cy - 4f)
                     close()
                 }
                 canvas.drawPath(jet, fill)
             }
 
             BlipCategory.ARMORY -> {
-                // Crisp Ammu-Nation Pistol / Crosshair
                 if (isWarzone) {
-                    canvas.drawCircle(cx, cy, 11f, stroke)
-                    canvas.drawLine(cx, cy - 17f, cx, cy - 6f, stroke)
-                    canvas.drawLine(cx, cy + 6f, cx, cy + 17f, stroke)
-                    canvas.drawLine(cx - 17f, cy, cx - 6f, cy, stroke)
-                    canvas.drawLine(cx + 6f, cy, cx + 17f, cy, stroke)
-                    canvas.drawCircle(cx, cy, 3f, fill)
+                    canvas.drawCircle(cx, cy, 9.5f, stroke)
+                    canvas.drawLine(cx, cy - 14f, cx, cy - 5f, stroke)
+                    canvas.drawLine(cx, cy + 5f, cx, cy + 14f, stroke)
+                    canvas.drawLine(cx - 14f, cy, cx - 5f, cy, stroke)
+                    canvas.drawLine(cx + 5f, cy, cx + 14f, cy, stroke)
+                    canvas.drawCircle(cx, cy, 2.5f, fill)
                 } else {
-                    // Iconic GTA Ammu-Nation side-profile handgun silhouette
                     val gun = Path().apply {
-                        moveTo(cx - 16f, cy - 10f)
-                        lineTo(cx + 16f, cy - 10f)
-                        lineTo(cx + 16f, cy - 2f)
-                        lineTo(cx - 2f, cy - 2f)
-                        lineTo(cx - 6f, cy + 15f)
-                        lineTo(cx - 15f, cy + 15f)
-                        lineTo(cx - 12f, cy - 2f)
-                        lineTo(cx - 16f, cy - 2f)
+                        moveTo(cx - 13f, cy - 8f)
+                        lineTo(cx + 13f, cy - 8f)
+                        lineTo(cx + 13f, cy - 1.5f)
+                        lineTo(cx - 1.5f, cy - 1.5f)
+                        lineTo(cx - 5f, cy + 12f)
+                        lineTo(cx - 12f, cy + 12f)
+                        lineTo(cx - 9.5f, cy - 1.5f)
+                        lineTo(cx - 13f, cy - 1.5f)
                         close()
                     }
                     canvas.drawPath(gun, fill)
@@ -694,19 +782,18 @@ object GamePoiIcons {
             }
 
             BlipCategory.TRANSIT -> {
-                // Crisp Front-Facing Bus (exact match to MapGenie Bus Stop icons!)
-                canvas.drawRoundRect(RectF(cx - 13f, cy - 15f, cx + 13f, cy + 11f), 4f, 4f, fill)
-                canvas.drawRect(cx - 9f, cy - 10f, cx + 9f, cy - 1f, cutout)
-                canvas.drawCircle(cx - 7f, cy + 5f, 2.5f, cutout)
-                canvas.drawCircle(cx + 7f, cy + 5f, 2.5f, cutout)
-                canvas.drawRect(cx - 11f, cy + 11f, cx - 6f, cy + 16f, fill)
-                canvas.drawRect(cx + 6f, cy + 11f, cx + 11f, cy + 16f, fill)
+                canvas.drawRoundRect(RectF(cx - 11f, cy - 12f, cx + 11f, cy + 9f), 3.5f, 3.5f, fill)
+                canvas.drawRect(cx - 7.5f, cy - 8f, cx + 7.5f, cy - 1f, cutout)
+                canvas.drawCircle(cx - 5.5f, cy + 4f, 2f, cutout)
+                canvas.drawCircle(cx + 5.5f, cy + 4f, 2f, cutout)
+                canvas.drawRect(cx - 9f, cy + 9f, cx - 5f, cy + 13f, fill)
+                canvas.drawRect(cx + 5f, cy + 9f, cx + 9f, cy + 13f, fill)
             }
 
             BlipCategory.LANDMARK -> {
                 val star = Path()
                 for (i in 0 until 10) {
-                    val r = if (i % 2 == 0) 16f else 7f
+                    val r = if (i % 2 == 0) 13f else 5.5f
                     val angle = Math.toRadians((i * 36 - 90).toDouble())
                     val x = cx + (r * cos(angle)).toFloat()
                     val y = cy + (r * sin(angle)).toFloat()
@@ -717,12 +804,21 @@ object GamePoiIcons {
             }
 
             BlipCategory.PARKING -> {
-                drawCenteredLetter(canvas, cx, cy, "P", color, 32f)
+                drawCenteredLetter(canvas, cx, cy, "P", color, 26f)
             }
 
             BlipCategory.DEFAULT -> {
-                val diamond = regularPolygon(cx, cy, 11f, 4, -90.0)
-                canvas.drawPath(diamond, fill)
+                // Crisp Map Pin inside badge (exact match to Tobacco Zone, Fort Lee, Salons!)
+                val pin = Path().apply {
+                    moveTo(cx, cy + 13f)
+                    cubicTo(cx - 11f, cy + 2f, cx - 11f, cy - 11f, cx, cy - 12f)
+                    cubicTo(cx + 11f, cy - 11f, cx + 11f, cy + 2f, cx, cy + 13f)
+                    close()
+                }
+                canvas.drawPath(pin, fill)
+                canvas.drawCircle(cx, cy - 3f, 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.color = Color.parseColor("#F6DDD5")
+                })
             }
         }
     }

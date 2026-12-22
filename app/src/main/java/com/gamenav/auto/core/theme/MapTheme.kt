@@ -29,36 +29,36 @@ object GameMapThemes {
         id = "gta6_leonida_day",
         title = "Leonida Day",
         gameTag = "GTA 6 Style",
-        description = "Coastal turquoise ocean, sandy beaches, slate-blue 3D buildings, cream highways & Vice plum HUD",
+        description = "Bright blue-gray blocks, periwinkle 3D buildings, mint parks, cream highways & GTA 6 business pins",
         styleAssetPath = "styles/gta6_leonida_day.json",
-        routePrimaryHex = "#8D46B8",
+        routePrimaryHex = "#7C4DFF",
         routeCasingHex = "#FFFFFF",
         routeAltHex = "#8E96A4",
-        hudSurfaceHex = 0xFF543055,
-        hudCardHex = 0xFF78487A,
-        hudAccentHex = 0xFF9C549B,
-        hudSecondaryHex = 0xFFF4CFC4,
-        puckFillHex = "#FAD146",
-        puckRingHex = "#111111",
-        previewSwatches = listOf(0xFF4FA0BB, 0xFF50886F, 0xFFC4B995, 0xFF8E9FB6)
+        hudSurfaceHex = 0xFF1F2227,
+        hudCardHex = 0xFF2B2F36,
+        hudAccentHex = 0xFF3A82F6,
+        hudSecondaryHex = 0xFF4DD4B4,
+        puckFillHex = "#FFFFFF",
+        puckRingHex = "#1A1D24",
+        previewSwatches = listOf(0xFF50B9DD, 0xFF7FBC93, 0xFFABC2E8, 0xFFEAE1BB)
     )
 
     val LEONIDA_NIGHT = MapTheme(
         id = "gta6_leonida_night",
         title = "Leonida Night",
         gameTag = "GTA 6 Night",
-        description = "Deep indigo ocean, dark charcoal blocks, glowing slate-blue 3D buildings & emerald parks",
+        description = "Midnight navy city blocks, deep teal forests, indigo rivers & bright slate-blue 3D buildings",
         styleAssetPath = "styles/gta6_leonida_night.json",
         routePrimaryHex = "#FF4FA3",
-        routeCasingHex = "#2A1233",
+        routeCasingHex = "#181B3D",
         routeAltHex = "#5A627D",
-        hudSurfaceHex = 0xFF281833,
-        hudCardHex = 0xFF6B3E6D,
-        hudAccentHex = 0xFFAA5BA6,
-        hudSecondaryHex = 0xFFF4CFC4,
-        puckFillHex = "#FAD146",
-        puckRingHex = "#FFFFFF",
-        previewSwatches = listOf(0xFF33377A, 0xFF01524B, 0xFF212646, 0xFF526182)
+        hudSurfaceHex = 0xFF171A26,
+        hudCardHex = 0xFF232738,
+        hudAccentHex = 0xFFFF4FA3,
+        hudSecondaryHex = 0xFF4DD4B4,
+        puckFillHex = "#FFFFFF",
+        puckRingHex = "#FF4FA3",
+        previewSwatches = listOf(0xFF3C4184, 0xFF0C534F, 0xFF1A1D44, 0xFF5D76A9)
     )
 
     val WARZONE_TACTICAL = MapTheme(

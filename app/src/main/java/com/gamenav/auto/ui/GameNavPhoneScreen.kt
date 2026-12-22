@@ -32,17 +32,19 @@ import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Directions
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -285,8 +287,10 @@ fun GameNavPhoneScreen(
             }
         }
 
-        // 2. Top UI Layer (Google Maps Search Pill OR Active Turn-by-Turn Banner)
-        Column(
+        val glassDark = Color(0xDC22252C)
+
+        // 2. Top UI Layer (Clean Game Maps IRL Top Pill + Day/Night Toggle OR Active Turn-by-Turn Banner)
+        Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -310,181 +314,175 @@ fun GameNavPhoneScreen(
                 }
 
                 else -> {
-                    // Floating Google Maps-style Search Bar Pill
-                    Surface(
-                        onClick = { isSearchExpanded = true },
-                        color = cardColor,
-                        shape = RoundedCornerShape(28.dp),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
-                        shadowElevation = 8.dp,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp)
+                        // Top-Left compact brand + active map pill (exact Game Maps IRL style)
+                        Surface(
+                            onClick = { showThemeSheet = true },
+                            color = glassDark,
+                            shape = RoundedCornerShape(26.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                            shadowElevation = 8.dp
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = "Search",
-                                tint = secondaryColor,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = navState.selectedPlace?.name ?: "Search here (or long-press map)",
-                                color = if (navState.selectedPlace != null) Color.White else Color.White.copy(alpha = 0.65f),
-                                fontSize = 15.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Surface(
-                                color = accentColor.copy(alpha = 0.24f),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.clickable { showThemeSheet = true }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
                             ) {
-                                Text(
-                                    text = activeTheme.title,
-                                    color = secondaryColor,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Google Maps-style Category Chips (Gas, Food, Coffee, Parking, Demo)
-                    if (navState.status == NavigationStatus.IDLE) {
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                        ) {
-                            PlaceSearchService.QUICK_CATEGORIES.forEach { (label, queryTerm) ->
-                                Surface(
-                                    onClick = {
-                                        searchQuery = queryTerm
-                                        isSearchExpanded = true
-                                    },
-                                    color = cardColor,
-                                    shape = RoundedCornerShape(20.dp),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                                    shadowElevation = 4.dp
-                                ) {
-                                    Text(
-                                        text = label,
-                                        color = Color.White,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                            Surface(
-                                onClick = { navigationEngine.startQuickDemoDrive() },
-                                color = accentColor.copy(alpha = 0.9f),
-                                shape = RoundedCornerShape(20.dp),
-                                shadowElevation = 4.dp
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF101216))
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.PlayArrow,
+                                        imageVector = Icons.Rounded.Navigation,
                                         contentDescription = null,
                                         tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    Spacer(Modifier.width(4.dp))
+                                }
+                                Spacer(Modifier.width(9.dp))
+                                Column {
                                     Text(
-                                        text = "Demo Drive",
+                                        text = "GameNav Auto",
                                         color = Color.White,
-                                        fontSize = 13.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = activeTheme.title,
+                                        color = secondaryColor,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
                         }
-                    }
-                }
-            }
-        }
 
-        // 3. Right-side Floating Map Controls (Layers/Themes, Voice, Compass, Recenter, Directions)
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 14.dp)
-        ) {
-            // Map Layers / Game Themes button (like Google Maps Layers FAB)
-            FloatingMapActionButton(
-                icon = Icons.Rounded.Layers,
-                contentDescription = "Game Map Themes",
-                containerColor = cardColor,
-                iconTint = secondaryColor,
-                borderColor = accentColor.copy(alpha = 0.6f),
-                onClick = { showThemeSheet = true }
-            )
-
-            // Voice toggle during navigation
-            if (navState.status == NavigationStatus.NAVIGATING || navState.status == NavigationStatus.REROUTING) {
-                FloatingMapActionButton(
-                    icon = if (navState.isVoiceMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                    contentDescription = "Toggle voice guidance",
-                    containerColor = cardColor,
-                    iconTint = if (navState.isVoiceMuted) Color.White.copy(alpha = 0.5f) else Color.White,
-                    onClick = { navigationEngine.toggleVoiceMute() }
-                )
-            }
-
-            // Compass / North reset
-            FloatingMapActionButton(
-                icon = Icons.Rounded.Explore,
-                contentDescription = "Reset north",
-                containerColor = cardColor,
-                onClick = { sceneController.resetNorth() }
-            )
-
-            // Recenter on live GPS / vehicle puck
-            FloatingMapActionButton(
-                icon = Icons.Rounded.MyLocation,
-                contentDescription = "My Location",
-                containerColor = cardColor,
-                iconTint = secondaryColor,
-                onClick = {
-                    onRequestLocationPermission()
-                    sceneController.recenter()
-                }
-            )
-
-            // Iconic Google Maps Directions button when idle
-            if (navState.status == NavigationStatus.IDLE) {
-                Surface(
-                    onClick = { isSearchExpanded = true },
-                    color = accentColor,
-                    shape = RoundedCornerShape(16.dp),
-                    shadowElevation = 8.dp,
-                    modifier = Modifier.size(54.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Directions,
-                            contentDescription = "Directions",
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
+                        // Top-Right circular glass button: 1-tap Day/Night for GTA 6 or Compass North
+                        val isGta6 = GameMapThemes.isGta6Theme(activeTheme)
+                        val isLeonidaDay = activeTheme.id == GameMapThemes.LEONIDA_DAY.id
+                        FloatingMapActionButton(
+                            icon = when {
+                                isGta6 && isLeonidaDay -> Icons.Rounded.DarkMode
+                                isGta6 && !isLeonidaDay -> Icons.Rounded.LightMode
+                                else -> Icons.Rounded.Explore
+                            },
+                            contentDescription = if (isGta6) "Toggle Day / Night map" else "Reset North",
+                            containerColor = glassDark,
+                            iconTint = Color.White,
+                            borderColor = Color.White.copy(alpha = 0.16f),
+                            onClick = {
+                                if (isGta6) {
+                                    themeRepository.selectTheme(
+                                        if (isLeonidaDay) GameMapThemes.LEONIDA_NIGHT else GameMapThemes.LEONIDA_DAY
+                                    )
+                                } else {
+                                    sceneController.resetNorth()
+                                }
+                            }
                         )
                     }
                 }
             }
         }
 
-        // 4. Bottom-Left Speedometer & Simulator Speed Control during active nav / free-drive
+        // 3. Bottom-Right Stacked Floating Controls (exact Game Maps IRL pill + separate Recenter arrow)
+        val rightControlsBottomPad = when (navState.status) {
+            NavigationStatus.IDLE -> 112.dp
+            NavigationStatus.ROUTE_PREVIEW -> 196.dp
+            NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> 116.dp
+            NavigationStatus.ARRIVED -> 124.dp
+        }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 14.dp, bottom = rightControlsBottomPad)
+        ) {
+            // Voice toggle during navigation
+            if (navState.status == NavigationStatus.NAVIGATING || navState.status == NavigationStatus.REROUTING) {
+                FloatingMapActionButton(
+                    icon = if (navState.isVoiceMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = "Toggle voice guidance",
+                    containerColor = glassDark,
+                    iconTint = if (navState.isVoiceMuted) Color.White.copy(alpha = 0.5f) else Color.White,
+                    onClick = { navigationEngine.toggleVoiceMute() }
+                )
+            }
+
+            // Stacked dark glass pill: Theme Swatch Orb + Layers button (just like Game Maps IRL!)
+            Surface(
+                color = glassDark,
+                shape = RoundedCornerShape(26.dp),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                shadowElevation = 8.dp
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
+                ) {
+                    // Mini map theme preview orb
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(activeTheme.previewSwatches[0]))
+                            .clickable { showThemeSheet = true }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(Color(activeTheme.previewSwatches[1]))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(Color(activeTheme.previewSwatches[3]))
+                        )
+                    }
+
+                    // Layers / Themes icon
+                    IconButton(
+                        onClick = { showThemeSheet = true },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Layers,
+                            contentDescription = "Map Themes & Garage",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            // Separate GPS Recenter arrow FAB (exact Game Maps IRL paper-plane icon)
+            FloatingMapActionButton(
+                icon = Icons.Rounded.NearMe,
+                contentDescription = "Recenter on my location",
+                containerColor = glassDark,
+                iconTint = Color.White,
+                borderColor = Color.White.copy(alpha = 0.14f),
+                onClick = {
+                    onRequestLocationPermission()
+                    sceneController.recenter()
+                }
+            )
+        }
+
+        // 4. Bottom-Left Speedometer & Simulator Speed Control during active nav
         if (navState.status == NavigationStatus.NAVIGATING || navState.status == NavigationStatus.REROUTING) {
             Row(
                 verticalAlignment = Alignment.Bottom,
@@ -533,7 +531,7 @@ fun GameNavPhoneScreen(
         // 5. Loading indicator while calculating route
         if (navState.isLoadingRoute) {
             Surface(
-                color = cardColor,
+                color = glassDark,
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, accentColor),
                 modifier = Modifier.align(Alignment.Center)
@@ -553,149 +551,182 @@ fun GameNavPhoneScreen(
             }
         }
 
-        // 6. Bottom Panel (Route Preview / Active Nav Footer / Arrival Card)
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(14.dp)
-        ) {
-            when (navState.status) {
-                NavigationStatus.ROUTE_PREVIEW -> {
-                    RoutePreviewCard(
-                        navState = navState,
-                        theme = activeTheme,
-                        onSelectAlternative = { navigationEngine.selectRouteAlternative(it) },
-                        onStartLive = { navigationEngine.startNavigation(simulate = false) },
-                        onStartSimulate = { navigationEngine.startNavigation(simulate = true) },
-                        onShowSteps = { showStepsSheet = true },
-                        onClose = { navigationEngine.clearPreview() }
-                    )
-                }
-
-                NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> {
-                    ActiveNavigationFooter(
-                        navState = navState,
-                        theme = activeTheme,
-                        onShowSteps = { showStepsSheet = true },
-                        onStop = { navigationEngine.stopNavigation() }
-                    )
-                }
-
-                NavigationStatus.ARRIVED -> {
-                    Surface(
-                        color = cardColor,
-                        shape = RoundedCornerShape(22.dp),
-                        border = BorderStroke(2.dp, secondaryColor),
-                        shadowElevation = 10.dp,
-                        modifier = Modifier.fillMaxWidth()
+        // 6. Bottom Panel: Docked Search Sheet (IDLE) / Route Preview / Active Nav Footer / Arrival
+        when (navState.status) {
+            NavigationStatus.IDLE -> {
+                // Docked rounded dark-glass bottom search sheet (exact Game Maps IRL layout!)
+                Surface(
+                    color = Color(0xF522252A),
+                    shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                    shadowElevation = 16.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp)
                     ) {
+                        // Subtle centered pill grab handle
+                        Box(
+                            modifier = Modifier
+                                .width(36.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color.White.copy(alpha = 0.30f))
+                        )
+                        Spacer(Modifier.height(10.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(18.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "MISSION COMPLETE",
-                                    color = secondaryColor,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.2.sp
-                                )
-                                Text(
-                                    text = "Arrived at ${navState.selectedPlace?.name ?: "destination"}",
-                                    color = Color.White,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Button(
-                                onClick = { navigationEngine.stopNavigation() },
-                                colors = ButtonDefaults.buttonColors(containerColor = accentColor)
+                            // Search bar pill
+                            Surface(
+                                onClick = { isSearchExpanded = true },
+                                color = Color(0xFF343840),
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text("Done", fontWeight = FontWeight.Bold)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = "Search",
+                                        tint = Color.White.copy(alpha = 0.72f),
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = "Search places or tap a business",
+                                        color = Color.White.copy(alpha = 0.62f),
+                                        fontSize = 15.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    // Quick 1-tap Demo Drive trigger inside search bar
+                                    Surface(
+                                        onClick = { navigationEngine.startQuickDemoDrive() },
+                                        color = accentColor.copy(alpha = 0.28f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.PlayArrow,
+                                                contentDescription = "Demo Drive",
+                                                tint = secondaryColor,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = "Demo",
+                                                color = Color.White,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Circular Garage & Themes button on right (mirrors Game Maps IRL profile button)
+                            Surface(
+                                onClick = { showThemeSheet = true },
+                                color = Color(0xFF343840),
+                                shape = CircleShape,
+                                modifier = Modifier.size(46.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DirectionsCar,
+                                        contentDescription = "Garage & Themes",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
+            }
 
-                NavigationStatus.IDLE -> {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    ) {
-                        // Subtle theme status pill
-                        Surface(
-                            onClick = { showThemeSheet = true },
-                            color = cardColor.copy(alpha = 0.94f),
-                            shape = RoundedCornerShape(24.dp),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
-                            shadowElevation = 6.dp
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DirectionsCar,
-                                    contentDescription = null,
-                                    tint = secondaryColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    text = "${activeTheme.title} • ${activeTheme.gameTag}",
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(14.dp)
+                ) {
+                    when (navState.status) {
+                        NavigationStatus.ROUTE_PREVIEW -> {
+                            RoutePreviewCard(
+                                navState = navState,
+                                theme = activeTheme,
+                                onSelectAlternative = { navigationEngine.selectRouteAlternative(it) },
+                                onStartLive = { navigationEngine.startNavigation(simulate = false) },
+                                onStartSimulate = { navigationEngine.startNavigation(simulate = true) },
+                                onShowSteps = { showStepsSheet = true },
+                                onClose = { navigationEngine.clearPreview() }
+                            )
                         }
 
-                        // MapGenie GTA 6-style 1-tap Day | Night pill toggle
-                        if (GameMapThemes.isGta6Theme(activeTheme)) {
-                            val isDay = activeTheme.id == GameMapThemes.LEONIDA_DAY.id
+                        NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> {
+                            ActiveNavigationFooter(
+                                navState = navState,
+                                theme = activeTheme,
+                                onShowSteps = { showStepsSheet = true },
+                                onStop = { navigationEngine.stopNavigation() }
+                            )
+                        }
+
+                        NavigationStatus.ARRIVED -> {
                             Surface(
-                                color = Color(0xFF78487A),
-                                shape = RoundedCornerShape(24.dp),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                                shadowElevation = 6.dp
+                                color = cardColor,
+                                shape = RoundedCornerShape(22.dp),
+                                border = BorderStroke(2.dp, secondaryColor),
+                                shadowElevation = 10.dp,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(3.dp)
+                                    modifier = Modifier.padding(18.dp)
                                 ) {
-                                    Surface(
-                                        onClick = { themeRepository.selectTheme(GameMapThemes.LEONIDA_DAY) },
-                                        color = if (isDay) Color.White else Color.Transparent,
-                                        shape = RoundedCornerShape(20.dp)
-                                    ) {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Day",
-                                            color = if (isDay) Color(0xFF543055) else Color.White,
-                                            fontSize = 12.sp,
+                                            text = "MISSION COMPLETE",
+                                            color = secondaryColor,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                            letterSpacing = 1.2.sp
+                                        )
+                                        Text(
+                                            text = "Arrived at ${navState.selectedPlace?.name ?: "destination"}",
+                                            color = Color.White,
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    Surface(
-                                        onClick = { themeRepository.selectTheme(GameMapThemes.LEONIDA_NIGHT) },
-                                        color = if (!isDay) Color.White else Color.Transparent,
-                                        shape = RoundedCornerShape(20.dp)
+                                    Button(
+                                        onClick = { navigationEngine.stopNavigation() },
+                                        colors = ButtonDefaults.buttonColors(containerColor = accentColor)
                                     ) {
-                                        Text(
-                                            text = "Night",
-                                            color = if (!isDay) Color(0xFF543055) else Color.White,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                        )
+                                        Text("Done", fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
                         }
+
+                        NavigationStatus.IDLE -> Unit
                     }
                 }
             }
@@ -1138,6 +1169,33 @@ private fun SearchOverlayScreen(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.weight(1f)
             )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Quick nearby category chips (Gas, Food, Coffee, Parking, Groceries)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+        ) {
+            PlaceSearchService.QUICK_CATEGORIES.forEach { (label, queryTerm) ->
+                Surface(
+                    onClick = { onQueryChange(queryTerm) },
+                    color = Color(theme.hudCardHex),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                ) {
+                    Text(
+                        text = label,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(12.dp))
