@@ -9,9 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
-    <!-- Android Auto Navigation & Map Surface Permissions -->
+    <!-- Android Auto Navigation & Map Surface Permissions (never declare both NAVIGATION_TEMPLATES and MAP_TEMPLATES) -->
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
-    <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
     <application
@@ -29,10 +28,10 @@
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
 
-        <!-- Minimum Car App Library API level -->
+        <!-- Minimum Car App Library API level (MapWithContentTemplate requires API 7) -->
         <meta-data
             android:name="androidx.car.app.minCarApiLevel"
-            android:value="1" />
+            android:value="7" />
 
         <!-- Phone Main Activity -->
         <activity
@@ -44,9 +43,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Support geo: deep links -->
+            <!-- Support geo: deep links & Android Auto Assistant navigation intents (NF-6) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
+                <action android:name="androidx.car.app.action.NAVIGATE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="geo" />

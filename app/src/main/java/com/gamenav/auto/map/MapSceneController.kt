@@ -78,10 +78,10 @@ class MapSceneController(
             mapLibreMap.addOnMapClickListener { latLng ->
                 val screenPt = mapLibreMap.projection.toScreenLocation(latLng)
                 val tapBox = RectF(
-                    screenPt.x - 28f,
-                    screenPt.y - 28f,
-                    screenPt.x + 28f,
-                    screenPt.y + 28f
+                    screenPt.x - 44f,
+                    screenPt.y - 44f,
+                    screenPt.x + 44f,
+                    screenPt.y + 44f
                 )
                 val features = mapLibreMap.queryRenderedFeatures(
                     tapBox,
@@ -311,13 +311,13 @@ class MapSceneController(
                     Expression.interpolate(
                         Expression.linear(),
                         Expression.zoom(),
-                        Expression.stop(12.2f, 0.56f),
+                        Expression.stop(12.2f, 0.58f),
                         Expression.stop(14.0f, 0.72f),
-                        Expression.stop(16.0f, 0.88f),
-                        Expression.stop(18.0f, 1.02f)
+                        Expression.stop(16.0f, 0.86f),
+                        Expression.stop(18.0f, 0.98f)
                     )
                 ),
-                PropertyFactory.iconPadding(3f),
+                PropertyFactory.iconPadding(4f),
                 PropertyFactory.iconAllowOverlap(false),
                 PropertyFactory.symbolSortKey(
                     Expression.coalesce(Expression.get("rank"), Expression.literal(100))
@@ -333,16 +333,16 @@ class MapSceneController(
                         Expression.linear(),
                         Expression.zoom(),
                         Expression.stop(13.2f, 0f),
-                        Expression.stop(13.6f, 10.0f),
-                        Expression.stop(16.5f, 12.0f)
+                        Expression.stop(13.6f, 10.8f),
+                        Expression.stop(16.5f, 12.8f)
                     )
                 ),
-                PropertyFactory.textOffset(arrayOf(0f, 1.85f)),
+                PropertyFactory.textOffset(arrayOf(0f, 2.45f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
                 PropertyFactory.textMaxWidth(9.5f),
                 PropertyFactory.textColor(Color.WHITE),
                 PropertyFactory.textHaloColor(labelHaloColor),
-                PropertyFactory.textHaloWidth(2.4f),
+                PropertyFactory.textHaloWidth(2.6f),
                 PropertyFactory.textOptional(true)
             )
         }
@@ -356,19 +356,19 @@ class MapSceneController(
             setMinZoom(9.5f)
             setProperties(
                 PropertyFactory.iconImage(GamePoiIcons.BlipCategory.AIRPORT.imageId),
-                PropertyFactory.iconSize(0.88f),
+                PropertyFactory.iconSize(0.84f),
                 PropertyFactory.textField(
                     Expression.upcase(
                         Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))
                     )
                 ),
                 PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-                PropertyFactory.textSize(12.0f),
-                PropertyFactory.textOffset(arrayOf(0f, 1.9f)),
+                PropertyFactory.textSize(12.5f),
+                PropertyFactory.textOffset(arrayOf(0f, 2.5f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
                 PropertyFactory.textColor(Color.WHITE),
                 PropertyFactory.textHaloColor(labelHaloColor),
-                PropertyFactory.textHaloWidth(2.4f),
+                PropertyFactory.textHaloWidth(2.6f),
                 PropertyFactory.textOptional(true)
             )
         }
@@ -505,13 +505,39 @@ class MapSceneController(
 
     private fun createVehiclePuckBitmap(theme: MapTheme, avatar: VehicleAvatar = activeAvatar): Bitmap {
         val size = 104
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
+            density = 320
+        }
         val canvas = Canvas(bmp)
         val cx = size / 2f
         val cy = size / 2f
 
         val ringColor = Color.parseColor(theme.puckRingHex)
         val fillColor = Color.parseColor(theme.puckFillHex)
+
+        // Authentic GTA 6 Player Arrow (white circle + thick dark charcoal ring + rounded arrowhead)
+        if (avatar == VehicleAvatar.CLASSIC_ARROW && GameMapThemes.isGta6Theme(theme)) {
+            val charcoal = Color.parseColor("#3B333E")
+            canvas.drawCircle(cx, cy + 2f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 0, 0, 0) })
+            canvas.drawCircle(cx, cy, 38f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            canvas.drawCircle(cx, cy, 38f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = charcoal
+                style = Paint.Style.STROKE
+                strokeWidth = 8.5f
+            })
+            val arrowPath = Path().apply {
+                moveTo(cx, cy - 23f)
+                quadTo(cx + 3f, cy - 23f, cx + 19f, cy + 16f)
+                quadTo(cx + 18f, cy + 20f, cx + 14f, cy + 18f)
+                lineTo(cx, cy + 11f)
+                lineTo(cx - 14f, cy + 18f)
+                quadTo(cx - 18f, cy + 20f, cx - 19f, cy + 16f)
+                quadTo(cx - 3f, cy - 23f, cx, cy - 23f)
+                close()
+            }
+            canvas.drawPath(arrowPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = charcoal })
+            return bmp
+        }
 
         // Neon underglow / radar halo
         val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -641,38 +667,44 @@ class MapSceneController(
     }
 
     private fun createDestinationPinBitmap(theme: MapTheme): Bitmap {
-        val w = 76
-        val h = 92
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val w = 96
+        val h = 116
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+            density = 320
+        }
         val canvas = Canvas(bmp)
         val cx = w / 2f
 
-        val accent = theme.hudAccentHex.toInt()
-        val secondary = theme.hudSecondaryHex.toInt()
+        val isGta6 = GameMapThemes.isGta6Theme(theme)
+        val fillColor = if (isGta6) Color.parseColor("#60F5E0") else theme.hudAccentHex.toInt()
+        val outlineColor = if (isGta6) Color.parseColor("#18141B") else Color.WHITE
+        val dotColor = if (isGta6) Color.parseColor("#18141B") else theme.hudSecondaryHex.toInt()
 
         val pinPath = Path().apply {
-            moveTo(cx, h - 4f)
-            cubicTo(cx - 26f, h - 34f, cx - 32f, 26f, cx, 10f)
-            cubicTo(cx + 32f, 26f, cx + 26f, h - 34f, cx, h - 4f)
+            moveTo(cx, h - 6f)
+            cubicTo(cx - 38f, h - 42f, cx - 42f, 22f, cx, 10f)
+            cubicTo(cx + 42f, 22f, cx + 38f, h - 42f, cx, h - 6f)
             close()
         }
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
+        canvas.drawPath(
+            Path(pinPath).apply { offset(0f, 3f) },
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(65, 0, 0, 0) }
+        )
+        canvas.drawPath(pinPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fillColor
             style = Paint.Style.FILL
-        }
-        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+        })
+        canvas.drawPath(pinPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = outlineColor
             style = Paint.Style.STROKE
-            strokeWidth = 4f
-        }
-        canvas.drawPath(pinPath, fillPaint)
-        canvas.drawPath(pinPath, strokePaint)
+            strokeWidth = 6f
+            strokeJoin = Paint.Join.ROUND
+        })
 
-        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = secondary
+        canvas.drawCircle(cx, 44f, 11.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = dotColor
             style = Paint.Style.FILL
-        }
-        canvas.drawCircle(cx, 34f, 10f, dotPaint)
+        })
         return bmp
     }
 

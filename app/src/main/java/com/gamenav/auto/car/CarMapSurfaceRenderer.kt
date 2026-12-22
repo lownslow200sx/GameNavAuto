@@ -57,6 +57,22 @@ class CarMapSurfaceRenderer(
         app.startLocationTrackingIfPermitted()
     }
 
+    override fun onStart(owner: LifecycleOwner) {
+        mainHandler.post { runCatching { mapView?.onStart() } }
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        mainHandler.post { runCatching { mapView?.onResume() } }
+    }
+
+    override fun onPause(owner: LifecycleOwner) {
+        mainHandler.post { runCatching { mapView?.onPause() } }
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        mainHandler.post { runCatching { mapView?.onStop() } }
+    }
+
     override fun onDestroy(owner: LifecycleOwner) {
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(null)
         tearDownPresentation()
@@ -139,8 +155,12 @@ class CarMapSurfaceRenderer(
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
             onCreate(null)
-            onStart()
-            onResume()
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                onStart()
+            }
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                onResume()
+            }
         }
         container.addView(mv)
         mapPresentation.setContentView(container)
