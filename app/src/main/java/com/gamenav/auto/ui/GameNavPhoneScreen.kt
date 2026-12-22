@@ -1,5 +1,12 @@
 package com.gamenav.auto.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,7 +14,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,27 +30,26 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,8 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -66,14 +69,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,33 +86,43 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gamenav.auto.core.geo.GeoMath
 import com.gamenav.auto.core.model.DistanceUnit
-import com.gamenav.auto.core.model.NavigationState
 import com.gamenav.auto.core.model.NavigationStatus
 import com.gamenav.auto.core.model.SearchPlace
+import com.gamenav.auto.core.model.VoiceMode
 import com.gamenav.auto.core.nav.NavigationEngine
-import com.gamenav.auto.core.network.PlaceSearchService
+import com.gamenav.auto.core.storage.SavedPlacesRepository
 import com.gamenav.auto.core.theme.GameMapThemes
-import com.gamenav.auto.core.theme.MapTheme
 import com.gamenav.auto.core.theme.ThemeRepository
+import com.gamenav.auto.map.CameraMode
 import com.gamenav.auto.map.MapSceneController
+import com.gamenav.auto.ui.components.ActiveNavigationFooterBar
+import com.gamenav.auto.ui.components.CompassActionButton
+import com.gamenav.auto.ui.components.CurrentRoadNamePill
 import com.gamenav.auto.ui.components.FloatingMapActionButton
 import com.gamenav.auto.ui.components.NavigationManeuverBanner
+import com.gamenav.auto.ui.components.RecenterPillButton
+import com.gamenav.auto.ui.components.RoutePreviewPanel
+import com.gamenav.auto.ui.components.SearchOverlayPanel
+import com.gamenav.auto.ui.components.SearchTargetMode
+import com.gamenav.auto.ui.components.SpeedLimitSign
 import com.gamenav.auto.ui.components.SpeedometerBadge
 import com.gamenav.auto.ui.components.ThemePreviewCard
 import com.gamenav.auto.ui.components.maneuverIcon
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.maplibre.android.maps.MapView
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GameNavPhoneScreen(
     themeRepository: ThemeRepository,
+    savedPlacesRepository: SavedPlacesRepository,
     navigationEngine: NavigationEngine,
     startupError: String? = null,
     onRequestLocationPermission: () -> Unit
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val activeTheme by themeRepository.activeTheme.collectAsState()
@@ -117,15 +130,62 @@ fun GameNavPhoneScreen(
     val distanceUnit by themeRepository.distanceUnit.collectAsState()
     val navState by navigationEngine.state.collectAsState()
 
+    val homePlace by savedPlacesRepository.homePlace.collectAsState()
+    val workPlace by savedPlacesRepository.workPlace.collectAsState()
+    val favorites by savedPlacesRepository.favorites.collectAsState()
+    val persistedRecents by savedPlacesRepository.recents.collectAsState()
+
     val sceneController = remember { MapSceneController(context, themeRepository) }
+    val isFollowingVehicle by sceneController.isFollowingVehicle.collectAsState()
+    val cameraMode by sceneController.cameraMode.collectAsState()
+    val mapBearing by sceneController.mapBearingDegrees.collectAsState()
 
     var isSearchExpanded by remember { mutableStateOf(false) }
+    var searchTargetMode by remember { mutableStateOf(SearchTargetMode.DESTINATION) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<SearchPlace>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
     var showThemeSheet by remember { mutableStateOf(false) }
     var showStepsSheet by remember { mutableStateOf(false) }
     var mapError by remember { mutableStateOf(startupError) }
+
+    // Keep screen awake during active driving navigation (just like Google Maps)
+    val isActivelyNavigating = navState.status == NavigationStatus.NAVIGATING ||
+        navState.status == NavigationStatus.REROUTING
+    DisposableEffect(view, isActivelyNavigating) {
+        view.keepScreenOn = isActivelyNavigating
+        onDispose { view.keepScreenOn = false }
+    }
+
+    // Native Android voice search launcher
+    val voiceSearchLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spoken.isNullOrBlank()) {
+                searchQuery = spoken
+                isSearchExpanded = true
+            }
+        }
+    }
+
+    fun launchVoiceSearch(mode: SearchTargetMode = SearchTargetMode.DESTINATION) {
+        searchTargetMode = mode
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a destination, address, or business")
+        }
+        runCatching {
+            voiceSearchLauncher.launch(intent)
+        }.onFailure {
+            Toast.makeText(context, "Voice search unavailable — type to search", Toast.LENGTH_SHORT).show()
+            isSearchExpanded = true
+        }
+    }
 
     // Safely instantiate MapView with balanced lifecycle hooks
     val mapView = remember {
@@ -363,118 +423,205 @@ fun GameNavPhoneScreen(
                             }
                         }
 
-                        // Top-Right circular glass button: 1-tap Day/Night for GTA 6 or Compass North
-                        val isGta6 = GameMapThemes.isGta6Theme(activeTheme)
-                        val isLeonidaDay = activeTheme.id == GameMapThemes.LEONIDA_DAY.id
-                        FloatingMapActionButton(
-                            icon = when {
-                                isGta6 && isLeonidaDay -> Icons.Rounded.DarkMode
-                                isGta6 && !isLeonidaDay -> Icons.Rounded.LightMode
-                                else -> Icons.Rounded.Explore
-                            },
-                            contentDescription = if (isGta6) "Toggle Day / Night map" else "Reset North",
-                            containerColor = glassDark,
-                            iconTint = Color.White,
-                            borderColor = Color.White.copy(alpha = 0.16f),
-                            onClick = {
-                                if (isGta6) {
-                                    themeRepository.selectTheme(
-                                        if (isLeonidaDay) GameMapThemes.LEONIDA_NIGHT else GameMapThemes.LEONIDA_DAY
-                                    )
-                                } else {
-                                    sceneController.resetNorth()
-                                }
+                        // Top-Right: Live Rotating Compass (when rotated) + 1-tap Day/Night toggle
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (abs(mapBearing % 360.0) > 3.0) {
+                                CompassActionButton(
+                                    bearingDegrees = mapBearing,
+                                    containerColor = glassDark,
+                                    onClick = { sceneController.resetNorth() }
+                                )
                             }
-                        )
+                            val isGta6 = GameMapThemes.isGta6Theme(activeTheme)
+                            val isLeonidaDay = activeTheme.id == GameMapThemes.LEONIDA_DAY.id
+                            FloatingMapActionButton(
+                                icon = when {
+                                    isGta6 && isLeonidaDay -> Icons.Rounded.DarkMode
+                                    isGta6 && !isLeonidaDay -> Icons.Rounded.LightMode
+                                    else -> Icons.Rounded.Explore
+                                },
+                                contentDescription = if (isGta6) "Toggle Day / Night map" else "Reset North",
+                                containerColor = glassDark,
+                                iconTint = Color.White,
+                                borderColor = Color.White.copy(alpha = 0.16f),
+                                onClick = {
+                                    if (isGta6) {
+                                        themeRepository.selectTheme(
+                                            if (isLeonidaDay) GameMapThemes.LEONIDA_NIGHT else GameMapThemes.LEONIDA_DAY
+                                        )
+                                    } else {
+                                        sceneController.resetNorth()
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // 3. Bottom-Right Stacked Floating Controls (exact Game Maps IRL pill + separate Recenter arrow)
+        // 3. Right-Side Google Maps Floating Control Stack
         val rightControlsBottomPad = when (navState.status) {
-            NavigationStatus.IDLE -> 112.dp
-            NavigationStatus.ROUTE_PREVIEW -> 196.dp
-            NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> 116.dp
-            NavigationStatus.ARRIVED -> 124.dp
+            NavigationStatus.IDLE -> 150.dp
+            NavigationStatus.ROUTE_PREVIEW -> 252.dp
+            NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> 118.dp
+            NavigationStatus.ARRIVED -> 126.dp
         }
         Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
                 .padding(end = 14.dp, bottom = rightControlsBottomPad)
         ) {
-            // Voice toggle during navigation
-            if (navState.status == NavigationStatus.NAVIGATING || navState.status == NavigationStatus.REROUTING) {
+            // Active Navigation Google Maps Tools: 3-state Voice, Search Along Route, Route Overview, Share ETA
+            if (isActivelyNavigating) {
+                if (abs(mapBearing % 360.0) > 3.0) {
+                    CompassActionButton(
+                        bearingDegrees = mapBearing,
+                        containerColor = glassDark,
+                        onClick = { sceneController.resetNorth() }
+                    )
+                }
+
                 FloatingMapActionButton(
-                    icon = if (navState.isVoiceMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                    contentDescription = "Toggle voice guidance",
+                    icon = when (navState.voiceMode) {
+                        VoiceMode.FULL -> Icons.AutoMirrored.Rounded.VolumeUp
+                        VoiceMode.ALERTS_ONLY -> Icons.Rounded.NotificationsActive
+                        VoiceMode.MUTED -> Icons.AutoMirrored.Rounded.VolumeOff
+                    },
+                    contentDescription = "Cycle voice mode",
                     containerColor = glassDark,
-                    iconTint = if (navState.isVoiceMuted) Color.White.copy(alpha = 0.5f) else Color.White,
-                    onClick = { navigationEngine.toggleVoiceMute() }
+                    iconTint = if (navState.voiceMode == VoiceMode.MUTED) Color.White.copy(alpha = 0.45f) else Color.White,
+                    onClick = {
+                        val next = navigationEngine.cycleVoiceMode()
+                        Toast.makeText(context, next.label, Toast.LENGTH_SHORT).show()
+                    }
+                )
+
+                FloatingMapActionButton(
+                    icon = Icons.Rounded.Search,
+                    contentDescription = "Search along route / Add stop",
+                    containerColor = glassDark,
+                    iconTint = Color.White,
+                    onClick = {
+                        searchTargetMode = SearchTargetMode.ADD_STOP
+                        searchQuery = ""
+                        isSearchExpanded = true
+                    }
+                )
+
+                val inOverview = cameraMode == CameraMode.ROUTE_OVERVIEW
+                FloatingMapActionButton(
+                    icon = Icons.Rounded.Route,
+                    contentDescription = "Route overview",
+                    containerColor = if (inOverview) accentColor else glassDark,
+                    iconTint = Color.White,
+                    onClick = { sceneController.toggleRouteOverview() }
+                )
+
+                FloatingMapActionButton(
+                    icon = Icons.Rounded.Share,
+                    contentDescription = "Share live ETA",
+                    containerColor = glassDark,
+                    iconTint = Color.White,
+                    onClick = {
+                        val dest = navState.selectedPlace
+                        val eta = GeoMath.formatEtaClock(navState.remainingDurationSeconds)
+                        val dur = GeoMath.formatDuration(navState.remainingDurationSeconds)
+                        val msg = if (dest != null) {
+                            "Heading to ${dest.name} via GameNav Auto — $dur away (ETA $eta). " +
+                                "https://www.openstreetmap.org/?mlat=${dest.point.latitude}&mlon=${dest.point.longitude}"
+                        } else {
+                            "Sharing my trip ETA: $dur (ETA $eta)"
+                        }
+                        shareTextViaChooser(context, "Share Trip ETA", msg)
+                    }
                 )
             }
 
-            // Stacked dark glass pill: Theme Swatch Orb + Layers button (just like Game Maps IRL!)
+            // Google Maps 3D / 2D Perspective Toggle Button
+            val is3D = cameraMode == CameraMode.DRIVE_3D
             Surface(
-                color = glassDark,
-                shape = RoundedCornerShape(26.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                shadowElevation = 8.dp
+                onClick = { sceneController.toggle3DMode() },
+                color = if (is3D) accentColor.copy(alpha = 0.90f) else glassDark,
+                shape = CircleShape,
+                border = BorderStroke(1.2.dp, Color.White.copy(alpha = if (is3D) 0.45f else 0.16f)),
+                shadowElevation = 6.dp,
+                modifier = Modifier.size(48.dp)
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
-                ) {
-                    // Mini map theme preview orb
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color(activeTheme.previewSwatches[0]))
-                            .clickable { showThemeSheet = true }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(Color(activeTheme.previewSwatches[1]))
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(Color(activeTheme.previewSwatches[3]))
-                        )
-                    }
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = if (is3D) "3D" else "2D",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
 
-                    // Layers / Themes icon
-                    IconButton(
-                        onClick = { showThemeSheet = true },
-                        modifier = Modifier.size(36.dp)
+            // Stacked dark glass pill: Theme Swatch Orb + Layers button (hide while navigating to save screen space)
+            if (!isActivelyNavigating) {
+                Surface(
+                    color = glassDark,
+                    shape = RoundedCornerShape(26.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    shadowElevation = 8.dp
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Layers,
-                            contentDescription = "Map Themes & Garage",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color(activeTheme.previewSwatches[0]))
+                                .clickable { showThemeSheet = true }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(activeTheme.previewSwatches[1]))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(activeTheme.previewSwatches[3]))
+                            )
+                        }
+
+                        IconButton(
+                            onClick = { showThemeSheet = true },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Layers,
+                                contentDescription = "Map Themes & Garage",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // Separate GPS Recenter arrow FAB (exact Game Maps IRL paper-plane icon)
+            // Vehicle GPS Lock / Recenter FAB (lights up when actively locked on vehicle)
             FloatingMapActionButton(
-                icon = Icons.Rounded.NearMe,
-                contentDescription = "Recenter on my location",
-                containerColor = glassDark,
+                icon = Icons.Rounded.MyLocation,
+                contentDescription = "Recenter on vehicle",
+                containerColor = if (isFollowingVehicle) accentColor.copy(alpha = 0.90f) else glassDark,
                 iconTint = Color.White,
-                borderColor = Color.White.copy(alpha = 0.14f),
+                borderColor = Color.White.copy(alpha = if (isFollowingVehicle) 0.45f else 0.16f),
                 onClick = {
                     onRequestLocationPermission()
                     sceneController.recenter()
@@ -482,50 +629,99 @@ fun GameNavPhoneScreen(
             )
         }
 
-        // 4. Bottom-Left Speedometer & Simulator Speed Control during active nav
-        if (navState.status == NavigationStatus.NAVIGATING || navState.status == NavigationStatus.REROUTING) {
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .navigationBarsPadding()
-                    .padding(start = 14.dp, bottom = 104.dp)
-            ) {
-                SpeedometerBadge(
-                    speedValue = navState.speedDisplayValue,
-                    unitLabel = navState.speedUnitLabel,
-                    bearingDegrees = navState.currentLocation.bearing,
-                    theme = activeTheme
+        // 4. Bottom-Left Google Maps Driving Cluster: Re-center Pill + Road Speed Limit Sign + Live Speedometer
+        val leftHudBottomPad = when (navState.status) {
+            NavigationStatus.IDLE -> 150.dp
+            NavigationStatus.ROUTE_PREVIEW -> 252.dp
+            NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> 114.dp
+            NavigationStatus.ARRIVED -> 124.dp
+        }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.Start,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .navigationBarsPadding()
+                .padding(start = 14.dp, bottom = leftHudBottomPad)
+        ) {
+            // Google Maps "Re-center" pill automatically appears whenever user pans away from vehicle
+            if (!isFollowingVehicle && navState.status != NavigationStatus.ROUTE_PREVIEW) {
+                RecenterPillButton(
+                    accentColor = accentColor,
+                    onClick = {
+                        onRequestLocationPermission()
+                        sceneController.recenter()
+                    }
                 )
-                if (navState.isSimulating) {
-                    Surface(
-                        onClick = { navigationEngine.cycleSimulationSpeed() },
-                        color = accentColor.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(14.dp),
-                        shadowElevation = 6.dp
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+            }
+
+            // Road Speed Limit Sign + Live Speedometer (shown while navigating OR driving/speed limit detected)
+            val limitVal = navState.currentSpeedLimitDisplay
+            val showDrivingGauges = isActivelyNavigating ||
+                (navState.status == NavigationStatus.IDLE && (limitVal != null || navState.speedDisplayValue > 0))
+
+            if (showDrivingGauges) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (limitVal != null) {
+                        SpeedLimitSign(
+                            limitValue = limitVal,
+                            unit = navState.distanceUnit,
+                            isEstimated = navState.currentRoadInfo.isEstimated
+                        )
+                    }
+                    SpeedometerBadge(
+                        speedValue = navState.speedDisplayValue,
+                        unitLabel = navState.speedUnitLabel,
+                        bearingDegrees = navState.currentLocation.bearing,
+                        theme = activeTheme,
+                        isSpeeding = navState.isSpeeding
+                    )
+                    if (navState.isSimulating) {
+                        Surface(
+                            onClick = { navigationEngine.cycleSimulationSpeed() },
+                            color = accentColor.copy(alpha = 0.92f),
+                            shape = RoundedCornerShape(14.dp),
+                            shadowElevation = 6.dp
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Speed,
-                                contentDescription = "Sim speed",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = "SIM ${navState.simulationSpeedMultiplier.toInt()}x",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Speed,
+                                    contentDescription = "Sim speed",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "SIM ${navState.simulationSpeedMultiplier.toInt()}x",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+
+        // 4b. Current Road Name Pill centered right above the bottom panel (Google Maps style)
+        if ((isActivelyNavigating || navState.status == NavigationStatus.IDLE) &&
+            navState.currentRoadName.isNotBlank() &&
+            isFollowingVehicle
+        ) {
+            CurrentRoadNamePill(
+                roadName = navState.currentRoadName,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = if (isActivelyNavigating) 100.dp else 142.dp)
+            )
         }
 
         // 5. Loading indicator while calculating route
@@ -554,7 +750,6 @@ fun GameNavPhoneScreen(
         // 6. Bottom Panel: Docked Search Sheet (IDLE) / Route Preview / Active Nav Footer / Arrival
         when (navState.status) {
             NavigationStatus.IDLE -> {
-                // Docked rounded dark-glass bottom search sheet (exact Game Maps IRL layout!)
                 Surface(
                     color = Color(0xF522252A),
                     shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
@@ -569,9 +764,8 @@ fun GameNavPhoneScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp)
+                            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp)
                     ) {
-                        // Subtle centered pill grab handle
                         Box(
                             modifier = Modifier
                                 .width(36.dp)
@@ -579,39 +773,53 @@ fun GameNavPhoneScreen(
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(Color.White.copy(alpha = 0.30f))
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(9.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            // Search bar pill
+                            // Search bar pill with Voice Search Mic + quick Demo Drive
                             Surface(
-                                onClick = { isSearchExpanded = true },
+                                onClick = {
+                                    searchTargetMode = SearchTargetMode.DESTINATION
+                                    isSearchExpanded = true
+                                },
                                 color = Color(0xFF343840),
                                 shape = RoundedCornerShape(24.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                                    modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 9.dp, bottom = 9.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Search,
                                         contentDescription = "Search",
                                         tint = Color.White.copy(alpha = 0.72f),
-                                        modifier = Modifier.size(21.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
-                                    Spacer(Modifier.width(10.dp))
+                                    Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "Search places or tap a business",
-                                        color = Color.White.copy(alpha = 0.62f),
+                                        text = "Search here",
+                                        color = Color.White.copy(alpha = 0.65f),
                                         fontSize = 15.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    // Quick 1-tap Demo Drive trigger inside search bar
+                                    IconButton(
+                                        onClick = { launchVoiceSearch(SearchTargetMode.DESTINATION) },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Mic,
+                                            contentDescription = "Voice search",
+                                            tint = secondaryColor,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(4.dp))
                                     Surface(
                                         onClick = { navigationEngine.startQuickDemoDrive() },
                                         color = accentColor.copy(alpha = 0.28f),
@@ -638,7 +846,7 @@ fun GameNavPhoneScreen(
                                 }
                             }
 
-                            // Circular Garage & Themes button on right (mirrors Game Maps IRL profile button)
+                            // Circular Garage & Themes button
                             Surface(
                                 onClick = { showThemeSheet = true },
                                 color = Color(0xFF343840),
@@ -655,6 +863,76 @@ fun GameNavPhoneScreen(
                                 }
                             }
                         }
+
+                        // Compact Google Maps Quick Shortcut Row: Home, Work, Saved, Gas, Food
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                        ) {
+                            QuickShortcutChip(
+                                icon = Icons.Rounded.Home,
+                                label = if (homePlace != null) "Home" else "Set Home",
+                                iconTint = secondaryColor,
+                                onClick = {
+                                    val h = homePlace
+                                    if (h != null) {
+                                        navigationEngine.previewDestination(h)
+                                    } else {
+                                        searchTargetMode = SearchTargetMode.SET_HOME
+                                        searchQuery = ""
+                                        isSearchExpanded = true
+                                    }
+                                }
+                            )
+                            QuickShortcutChip(
+                                icon = Icons.Rounded.Work,
+                                label = if (workPlace != null) "Work" else "Set Work",
+                                iconTint = accentColor,
+                                onClick = {
+                                    val w = workPlace
+                                    if (w != null) {
+                                        navigationEngine.previewDestination(w)
+                                    } else {
+                                        searchTargetMode = SearchTargetMode.SET_WORK
+                                        searchQuery = ""
+                                        isSearchExpanded = true
+                                    }
+                                }
+                            )
+                            QuickShortcutChip(
+                                icon = Icons.Rounded.Star,
+                                label = if (favorites.isNotEmpty()) "Saved (${favorites.size})" else "Saved",
+                                iconTint = Color(0xFFFFD54F),
+                                onClick = {
+                                    searchTargetMode = SearchTargetMode.DESTINATION
+                                    searchQuery = ""
+                                    isSearchExpanded = true
+                                }
+                            )
+                            QuickShortcutChip(
+                                icon = Icons.Rounded.Search,
+                                label = "Gas",
+                                iconTint = Color(0xFF80E0F8),
+                                onClick = {
+                                    searchTargetMode = SearchTargetMode.DESTINATION
+                                    searchQuery = "gas station"
+                                    isSearchExpanded = true
+                                }
+                            )
+                            QuickShortcutChip(
+                                icon = Icons.Rounded.Search,
+                                label = "Food",
+                                iconTint = Color(0xFFF8D8D8),
+                                onClick = {
+                                    searchTargetMode = SearchTargetMode.DESTINATION
+                                    searchQuery = "restaurant"
+                                    isSearchExpanded = true
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -669,9 +947,40 @@ fun GameNavPhoneScreen(
                 ) {
                     when (navState.status) {
                         NavigationStatus.ROUTE_PREVIEW -> {
-                            RoutePreviewCard(
+                            val selectedPlace = navState.selectedPlace
+                            val isFav = selectedPlace != null && favorites.any {
+                                it.id == selectedPlace.id || it.name == selectedPlace.name
+                            }
+                            RoutePreviewPanel(
                                 navState = navState,
                                 theme = activeTheme,
+                                isFavorite = isFav,
+                                onToggleFavorite = {
+                                    selectedPlace?.let {
+                                        val added = savedPlacesRepository.toggleFavorite(it)
+                                        Toast.makeText(
+                                            context,
+                                            if (added) "Saved to Favorites" else "Removed from Favorites",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                onSharePlace = {
+                                    selectedPlace?.let { p ->
+                                        shareTextViaChooser(
+                                            context,
+                                            "Share Location",
+                                            "${p.name} (${p.subtitle}) — https://www.openstreetmap.org/?mlat=${p.point.latitude}&mlon=${p.point.longitude}"
+                                        )
+                                    }
+                                },
+                                onAddStopClick = {
+                                    searchTargetMode = SearchTargetMode.ADD_STOP
+                                    searchQuery = ""
+                                    isSearchExpanded = true
+                                },
+                                onRemoveStop = { stopId -> navigationEngine.removeStop(stopId) },
+                                onToggleRouteOption = { transform -> navigationEngine.updateRouteOptions(transform) },
                                 onSelectAlternative = { navigationEngine.selectRouteAlternative(it) },
                                 onStartLive = { navigationEngine.startNavigation(simulate = false) },
                                 onStartSimulate = { navigationEngine.startNavigation(simulate = true) },
@@ -681,7 +990,7 @@ fun GameNavPhoneScreen(
                         }
 
                         NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> {
-                            ActiveNavigationFooter(
+                            ActiveNavigationFooterBar(
                                 navState = navState,
                                 theme = activeTheme,
                                 onShowSteps = { showStepsSheet = true },
@@ -732,13 +1041,19 @@ fun GameNavPhoneScreen(
             }
         }
 
-        // 7. Full-screen Google Maps-style Search Overlay
+        // 7. Full-screen Google Maps-style Search Overlay (Destination / Add Stop / Set Home / Set Work)
         if (isSearchExpanded) {
-            SearchOverlayScreen(
+            SearchOverlayPanel(
+                targetMode = searchTargetMode,
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
+                onVoiceSearchClick = { launchVoiceSearch(searchTargetMode) },
                 results = searchResults,
-                recentPlaces = navState.recentPlaces,
+                homePlace = homePlace,
+                workPlace = workPlace,
+                favorites = favorites,
+                recentPlaces = persistedRecents.ifEmpty { navState.recentPlaces },
+                onClearRecents = { savedPlacesRepository.clearRecents() },
                 isSearching = isSearching,
                 origin = navState.currentLocation.point,
                 unit = navState.distanceUnit,
@@ -746,10 +1061,31 @@ fun GameNavPhoneScreen(
                 onSelectPlace = { place ->
                     isSearchExpanded = false
                     searchQuery = ""
-                    navigationEngine.previewDestination(place)
+                    when (searchTargetMode) {
+                        SearchTargetMode.DESTINATION -> navigationEngine.previewDestination(place)
+                        SearchTargetMode.ADD_STOP -> navigationEngine.addStop(place)
+                        SearchTargetMode.SET_HOME -> {
+                            savedPlacesRepository.setHome(place)
+                            Toast.makeText(context, "Home set to ${place.name}", Toast.LENGTH_SHORT).show()
+                        }
+                        SearchTargetMode.SET_WORK -> {
+                            savedPlacesRepository.setWork(place)
+                            Toast.makeText(context, "Work set to ${place.name}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    searchTargetMode = SearchTargetMode.DESTINATION
+                },
+                onSetHomeClick = {
+                    searchTargetMode = SearchTargetMode.SET_HOME
+                    searchQuery = ""
+                },
+                onSetWorkClick = {
+                    searchTargetMode = SearchTargetMode.SET_WORK
+                    searchQuery = ""
                 },
                 onClose = {
                     isSearchExpanded = false
+                    searchTargetMode = SearchTargetMode.DESTINATION
                 }
             )
         }
@@ -858,14 +1194,14 @@ fun GameNavPhoneScreen(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "Android Auto Sideload Tip",
+                            text = "Android Auto Tip",
                             color = secondaryColor,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "To see a sideloaded APK in Android Auto: open Phone Settings → Android Auto → tap Version 10 times to enable Developer Settings → enable Unknown Sources.",
+                            text = "Google requires Car App Library navigation apps to be installed via Google Play (such as Play Console Internal App Sharing) to appear in a real car, or tested on a PC with the Desktop Head Unit (DHU).",
                             color = Color.White.copy(alpha = 0.75f),
                             fontSize = 11.sp
                         )
@@ -873,7 +1209,7 @@ fun GameNavPhoneScreen(
                 }
 
                 Text(
-                    text = "Unofficial artistic map themes inspired by video games. Powered by OpenStreetMap, OpenFreeMap, and OSRM.",
+                    text = "Unofficial artistic map themes inspired by video games. Powered by OpenStreetMap, OpenFreeMap, Overpass, and OSRM.",
                     color = Color.White.copy(alpha = 0.45f),
                     fontSize = 10.sp
                 )
@@ -939,365 +1275,46 @@ fun GameNavPhoneScreen(
 }
 
 @Composable
-private fun RoutePreviewCard(
-    navState: NavigationState,
-    theme: MapTheme,
-    onSelectAlternative: (Int) -> Unit,
-    onStartLive: () -> Unit,
-    onStartSimulate: () -> Unit,
-    onShowSteps: () -> Unit,
-    onClose: () -> Unit
+private fun QuickShortcutChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    iconTint: Color,
+    onClick: () -> Unit
 ) {
-    val route = navState.activeRoute ?: return
-    val accent = Color(theme.hudAccentHex)
-    val secondary = Color(theme.hudSecondaryHex)
-
     Surface(
-        color = Color(theme.hudCardHex).copy(alpha = 0.96f),
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.65f)),
-        shadowElevation = 12.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = route.destination.name,
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${GeoMath.formatDuration(route.totalDurationSeconds)} (${GeoMath.formatDistance(route.totalDistanceMeters, navState.distanceUnit)}) • ETA ${GeoMath.formatEtaClock(route.totalDurationSeconds)}",
-                        color = secondary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
-                }
-            }
-
-            if (navState.availableRoutes.size > 1) {
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
-                ) {
-                    navState.availableRoutes.forEachIndexed { idx, alt ->
-                        val selected = idx == navState.selectedRouteIndex
-                        Surface(
-                            onClick = { onSelectAlternative(idx) },
-                            color = if (selected) accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.06f),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) accent else Color.White.copy(alpha = 0.14f)
-                            )
-                        ) {
-                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                Text(
-                                    text = GeoMath.formatDuration(alt.totalDurationSeconds),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
-                                )
-                                Text(
-                                    text = "${GeoMath.formatDistance(alt.totalDistanceMeters, navState.distanceUnit)} • ${alt.summary}",
-                                    color = Color.White.copy(alpha = 0.7f),
-                                    fontSize = 11.sp,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = onStartLive,
-                    colors = ButtonDefaults.buttonColors(containerColor = accent),
-                    shape = RoundedCornerShape(24.dp),
-                    contentPadding = PaddingValues(vertical = 12.dp),
-                    modifier = Modifier.weight(1.2f)
-                ) {
-                    Icon(Icons.Rounded.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Start", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                }
-
-                OutlinedButton(
-                    onClick = onStartSimulate,
-                    shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.5.dp, secondary),
-                    contentPadding = PaddingValues(vertical = 12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = secondary, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Simulate", color = secondary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
-
-                Surface(
-                    onClick = onShowSteps,
-                    color = Color.White.copy(alpha = 0.08f),
-                    shape = CircleShape,
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Rounded.List, contentDescription = "Steps", tint = Color.White)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActiveNavigationFooter(
-    navState: NavigationState,
-    theme: MapTheme,
-    onShowSteps: () -> Unit,
-    onStop: () -> Unit
-) {
-    val accent = Color(theme.hudAccentHex)
-    val secondary = Color(theme.hudSecondaryHex)
-
-    Surface(
-        color = Color(theme.hudCardHex).copy(alpha = 0.96f),
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.65f)),
-        shadowElevation = 12.dp,
-        modifier = Modifier.fillMaxWidth()
+        onClick = onClick,
+        color = Color(0xFF343840),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
         ) {
-            Surface(
-                onClick = onStop,
-                color = Color(0xFFE53935),
-                shape = CircleShape,
-                modifier = Modifier.size(46.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, contentDescription = "End navigation", tint = Color.White)
-                }
-            }
-
-            Spacer(Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = GeoMath.formatDuration(navState.remainingDurationSeconds),
-                    color = secondary,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = "${GeoMath.formatDistance(navState.remainingDistanceMeters, navState.distanceUnit)} • ${GeoMath.formatEtaClock(navState.remainingDurationSeconds)}",
-                    color = Color.White.copy(alpha = 0.8f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            IconButton(onClick = onShowSteps) {
-                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = "All steps", tint = Color.White)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchOverlayScreen(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    results: List<SearchPlace>,
-    recentPlaces: List<SearchPlace>,
-    isSearching: Boolean,
-    origin: com.gamenav.auto.core.model.GeoPoint,
-    unit: DistanceUnit,
-    theme: MapTheme,
-    onSelectPlace: (SearchPlace) -> Unit,
-    onClose: () -> Unit
-) {
-    val bg = Color(theme.hudSurfaceHex)
-    val accent = Color(theme.hudAccentHex)
-    val secondary = Color(theme.hudSecondaryHex)
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(bg)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(14.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = onClose) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
-            }
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = { Text("Search destination, address, or POI...", color = Color.White.copy(alpha = 0.5f)) },
-                singleLine = true,
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = Color.White)
-                        }
-                    }
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedBorderColor = accent,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
-                    cursorColor = secondary
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {}),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.weight(1f)
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(16.dp)
             )
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        // Quick nearby category chips (Gas, Food, Coffee, Parking, Groceries)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-        ) {
-            PlaceSearchService.QUICK_CATEGORIES.forEach { (label, queryTerm) ->
-                Surface(
-                    onClick = { onQueryChange(queryTerm) },
-                    color = Color(theme.hudCardHex),
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
-                ) {
-                    Text(
-                        text = label,
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        if (isSearching) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().padding(24.dp)) {
-                CircularProgressIndicator(color = secondary)
-            }
-        }
-
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-            if (query.isNotBlank()) {
-                items(results) { place ->
-                    PlaceResultRow(place = place, origin = origin, unit = unit, isRecent = false, theme = theme) {
-                        onSelectPlace(place)
-                    }
-                }
-            } else {
-                if (recentPlaces.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = "RECENT",
-                            color = secondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        )
-                    }
-                    items(recentPlaces) { place ->
-                        PlaceResultRow(place = place, origin = origin, unit = unit, isRecent = true, theme = theme) {
-                            onSelectPlace(place)
-                        }
-                    }
-                }
-
-                item {
-                    Text(
-                        text = "QUICK DEMO DRIVES",
-                        color = accent,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
-                    )
-                }
-                items(PlaceSearchService.DEMO_DESTINATIONS) { demo ->
-                    PlaceResultRow(place = demo, origin = origin, unit = unit, isRecent = false, theme = theme) {
-                        onSelectPlace(demo)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceResultRow(
-    place: SearchPlace,
-    origin: com.gamenav.auto.core.model.GeoPoint,
-    unit: DistanceUnit,
-    isRecent: Boolean,
-    theme: MapTheme,
-    onClick: () -> Unit
-) {
-    val dist = GeoMath.formatDistance(GeoMath.distanceMeters(origin, place.point), unit)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color(theme.hudCardHex), RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(14.dp)
-    ) {
-        Icon(
-            imageVector = if (isRecent) Icons.Rounded.History else Icons.Rounded.Place,
-            contentDescription = null,
-            tint = Color(theme.hudSecondaryHex),
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+            Spacer(Modifier.width(6.dp))
             Text(
-                text = place.name,
+                text = label,
                 color = Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = place.subtitle,
-                color = Color.White.copy(alpha = 0.65f),
                 fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.SemiBold
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = dist,
-            color = Color(theme.hudAccentHex),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
-        )
     }
 }
+
+private fun shareTextViaChooser(context: Context, title: String, text: String) {
+    runCatching {
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(shareIntent, title))
+    }
+}
+

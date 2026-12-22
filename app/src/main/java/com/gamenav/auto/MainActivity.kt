@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = colorScheme) {
                 GameNavPhoneScreen(
                     themeRepository = app.themeRepository,
+                    savedPlacesRepository = app.savedPlacesRepository,
                     navigationEngine = app.navigationEngine,
                     startupError = app.mapLibreInitError,
                     onRequestLocationPermission = { requestLocationPermissionIfNeeded() }

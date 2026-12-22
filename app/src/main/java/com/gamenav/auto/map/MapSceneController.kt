@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import com.gamenav.auto.core.model.GeoPoint
 import com.gamenav.auto.core.model.NavigationState
 import com.gamenav.auto.core.model.NavigationStatus
@@ -16,6 +17,9 @@ import com.gamenav.auto.core.theme.GameMapThemes
 import com.gamenav.auto.core.theme.MapTheme
 import com.gamenav.auto.core.theme.ThemeRepository
 import com.gamenav.auto.core.theme.VehicleAvatar
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -33,9 +37,17 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
+enum class CameraMode {
+    DRIVE_3D,
+    NORTH_2D,
+    ROUTE_OVERVIEW
+}
+
 /**
  * Shared MapLibre rendering controller used by both the Phone MapView and the Android Auto Presentation MapView.
- * Applies custom game-styled MapLibre Vector JSONs and draws dynamic route, destination pin, and directional puck layers.
+ * Provides Google Maps-style 60-degree 3D driving view with lower-third vehicle placement, speed-adaptive zoom,
+ * reactive vehicle-follow / Re-center state, live compass bearing, route overview, multi-stop markers,
+ * and custom game-themed POI blips.
  */
 class MapSceneController(
     private val context: Context,
@@ -49,8 +61,22 @@ class MapSceneController(
     private var isStyleReady: Boolean = false
     private var lastPreviewRouteId: String? = null
     private var cameraPadding: IntArray = intArrayOf(64, 160, 64, 240)
+    private var preferredDrivingMode: CameraMode = CameraMode.DRIVE_3D
 
-    var followUser: Boolean = true
+    private val _isFollowingVehicle = MutableStateFlow(true)
+    val isFollowingVehicle: StateFlow<Boolean> = _isFollowingVehicle.asStateFlow()
+
+    private val _cameraMode = MutableStateFlow(CameraMode.DRIVE_3D)
+    val cameraMode: StateFlow<CameraMode> = _cameraMode.asStateFlow()
+
+    private val _mapBearingDegrees = MutableStateFlow(0.0)
+    val mapBearingDegrees: StateFlow<Double> = _mapBearingDegrees.asStateFlow()
+
+    var followUser: Boolean
+        get() = _isFollowingVehicle.value
+        set(value) {
+            _isFollowingVehicle.value = value
+        }
 
     fun attachMap(
         mapLibreMap: MapLibreMap,
@@ -65,6 +91,8 @@ class MapSceneController(
         latestState = initialState
         isStyleReady = false
         appliedThemeId = null
+
+        runCatching { mapLibreMap.setMaxPitchPreference(65.0) }
 
         mapLibreMap.uiSettings.apply {
             isCompassEnabled = false
@@ -126,9 +154,13 @@ class MapSceneController(
 
         mapLibreMap.addOnCameraMoveStartedListener { reason ->
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
-                followUser = false
+                _isFollowingVehicle.value = false
                 onCameraMovedByUser?.invoke()
             }
+        }
+
+        mapLibreMap.addOnCameraMoveListener {
+            _mapBearingDegrees.value = mapLibreMap.cameraPosition.bearing
         }
 
         applyTheme(initialTheme)
@@ -177,13 +209,24 @@ class MapSceneController(
     }
 
     fun renderState(state: NavigationState, forceCamera: Boolean = false) {
+        val prevStatus = latestState?.status
         latestState = state
         val mapLibreMap = map ?: return
         val style = mapLibreMap.style ?: return
         if (!isStyleReady || !style.isFullyLoaded) return
 
+        // Automatically snap back into preferred 3D driving follow when navigation starts
+        if (prevStatus != NavigationStatus.NAVIGATING && state.status == NavigationStatus.NAVIGATING) {
+            _cameraMode.value = preferredDrivingMode
+            _isFollowingVehicle.value = true
+        }
+        if (state.status == NavigationStatus.IDLE && _cameraMode.value == CameraMode.ROUTE_OVERVIEW) {
+            _cameraMode.value = preferredDrivingMode
+        }
+
         runCatching {
             updateRouteLayers(style, state)
+            updateWaypointsLayer(style, state)
             updateDestinationPin(style, state)
             updateVehiclePuck(style, state)
         }.onFailure { err ->
@@ -201,28 +244,18 @@ class MapSceneController(
                 }
                 NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> {
                     lastPreviewRouteId = null
-                    if (followUser || forceCamera) {
-                        val fix = state.currentLocation
-                        val position = CameraPosition.Builder()
-                            .target(LatLng(fix.point.latitude, fix.point.longitude))
-                            .zoom(16.6)
-                            .tilt(52.0)
-                            .bearing(fix.bearing.toDouble())
-                            .build()
-                        mapLibreMap.animateCamera(CameraUpdateFactory.newCameraPosition(position), 350)
+                    if (_cameraMode.value == CameraMode.ROUTE_OVERVIEW) {
+                        if (forceCamera) {
+                            state.activeRoute?.let { fitRouteBounds(mapLibreMap, it.geometry) }
+                        }
+                    } else if (_isFollowingVehicle.value || forceCamera) {
+                        animateToVehicle(mapLibreMap, state, isNavigating = true, durationMs = if (forceCamera) 550 else 350)
                     }
                 }
                 NavigationStatus.IDLE, NavigationStatus.ARRIVED -> {
                     lastPreviewRouteId = null
-                    if (followUser || forceCamera) {
-                        val fix = state.currentLocation
-                        val position = CameraPosition.Builder()
-                            .target(LatLng(fix.point.latitude, fix.point.longitude))
-                            .zoom(15.2)
-                            .tilt(28.0)
-                            .bearing(if (fix.speedMps > 2f) fix.bearing.toDouble() else 0.0)
-                            .build()
-                        mapLibreMap.animateCamera(CameraUpdateFactory.newCameraPosition(position), 450)
+                    if (_isFollowingVehicle.value || forceCamera) {
+                        animateToVehicle(mapLibreMap, state, isNavigating = false, durationMs = if (forceCamera) 550 else 450)
                     }
                 }
             }
@@ -231,9 +264,127 @@ class MapSceneController(
         }
     }
 
+    private fun animateToVehicle(
+        mapLibreMap: MapLibreMap,
+        state: NavigationState,
+        isNavigating: Boolean,
+        durationMs: Int
+    ) {
+        val fix = state.currentLocation
+        val is3D = _cameraMode.value == CameraMode.DRIVE_3D
+        val viewHeight = mapLibreMap.height
+
+        // Speed-adaptive Google Maps driving zoom (tighter in city, wider on highways)
+        val targetZoom = when {
+            isNavigating && is3D -> when {
+                fix.speedMps > 24f -> 15.5 // Highway (55+ mph)
+                fix.speedMps > 13f -> 16.4 // Arterial (30-55 mph)
+                else -> 17.1               // City streets / turns
+            }
+            isNavigating -> 15.8
+            is3D -> 16.0
+            else -> 15.0
+        }
+
+        val targetTilt = when {
+            is3D && isNavigating -> 60.0 // Steep Google Maps 3D driving perspective
+            is3D -> 52.0                 // Crisp 3D skyline perspective in free-drive
+            else -> 0.0
+        }
+
+        val targetBearing = when {
+            !is3D -> 0.0 // North-up in 2D mode
+            isNavigating -> fix.bearing.toDouble()
+            fix.speedMps > 1.8f -> fix.bearing.toDouble()
+            else -> mapLibreMap.cameraPosition.bearing
+        }
+
+        val builder = CameraPosition.Builder()
+            .target(LatLng(fix.point.latitude, fix.point.longitude))
+            .zoom(targetZoom)
+            .tilt(targetTilt)
+            .bearing(targetBearing)
+
+        // Lower-third vehicle offset in 3D view (only when MapView has valid layout bounds)
+        if (viewHeight > 200f) {
+            val topPad = when {
+                is3D && isNavigating -> (viewHeight * 0.42).toDouble()
+                is3D -> (viewHeight * 0.14).toDouble()
+                else -> 0.0
+            }
+            builder.padding(0.0, topPad, 0.0, 0.0)
+        }
+
+        mapLibreMap.animateCamera(CameraUpdateFactory.newCameraPosition(builder.build()), durationMs)
+    }
+
+    /**
+     * Google Maps-style Re-center on vehicle: locks follow mode back on, exits Route Overview if active,
+     * and smoothly flies straight to your vehicle in your preferred 3D/2D view.
+     */
     fun recenter() {
-        followUser = true
-        latestState?.let { renderState(it, forceCamera = true) }
+        if (_cameraMode.value == CameraMode.ROUTE_OVERVIEW) {
+            _cameraMode.value = preferredDrivingMode
+        }
+        _isFollowingVehicle.value = true
+        val state = latestState ?: return
+        val mapLibreMap = map ?: return
+        val isNav = state.status == NavigationStatus.NAVIGATING || state.status == NavigationStatus.REROUTING
+        runCatching {
+            animateToVehicle(mapLibreMap, state, isNavigating = isNav, durationMs = 550)
+        }
+    }
+
+    /**
+     * Toggles between Google Maps 3D driving view (60° tilt, heading-up) and 2D North-Up flat view.
+     */
+    fun toggle3DMode(): CameraMode {
+        val next = if (_cameraMode.value == CameraMode.DRIVE_3D) {
+            CameraMode.NORTH_2D
+        } else {
+            CameraMode.DRIVE_3D
+        }
+        preferredDrivingMode = next
+        _cameraMode.value = next
+
+        val mapLibreMap = map ?: return next
+        val state = latestState
+        if (_isFollowingVehicle.value && state != null) {
+            val isNav = state.status == NavigationStatus.NAVIGATING || state.status == NavigationStatus.REROUTING
+            runCatching { animateToVehicle(mapLibreMap, state, isNavigating = isNav, durationMs = 500) }
+        } else {
+            // Tilt/flatten right where the user is currently looking
+            val cur = mapLibreMap.cameraPosition
+            val updated = CameraPosition.Builder(cur)
+                .tilt(if (next == CameraMode.DRIVE_3D) 52.0 else 0.0)
+                .bearing(if (next == CameraMode.NORTH_2D) 0.0 else cur.bearing)
+                .padding(0.0, 0.0, 0.0, 0.0)
+                .build()
+            runCatching { mapLibreMap.animateCamera(CameraUpdateFactory.newCameraPosition(updated), 450) }
+        }
+        return next
+    }
+
+    /**
+     * Google Maps Route Overview toggle during active navigation: zooms out to show the entire route,
+     * or taps back into 3D turn-by-turn vehicle follow.
+     */
+    fun toggleRouteOverview(): Boolean {
+        val state = latestState ?: return false
+        val route = state.activeRoute ?: return false
+        val mapLibreMap = map ?: return false
+
+        return if (_cameraMode.value == CameraMode.ROUTE_OVERVIEW) {
+            _cameraMode.value = preferredDrivingMode
+            _isFollowingVehicle.value = true
+            runCatching { animateToVehicle(mapLibreMap, state, isNavigating = true, durationMs = 550) }
+            false
+        } else {
+            _cameraMode.value = CameraMode.ROUTE_OVERVIEW
+            _isFollowingVehicle.value = false
+            fitRouteBounds(mapLibreMap, route.geometry)
+            true
+        }
     }
 
     fun resetNorth() {
@@ -241,21 +392,20 @@ class MapSceneController(
         val current = mapLibreMap.cameraPosition
         val updated = CameraPosition.Builder(current)
             .bearing(0.0)
-            .tilt(0.0)
             .build()
-        mapLibreMap.animateCamera(CameraUpdateFactory.newCameraPosition(updated), 350)
+        runCatching { mapLibreMap.animateCamera(CameraUpdateFactory.newCameraPosition(updated), 350) }
     }
 
     fun zoomBy(delta: Double) {
         val mapLibreMap = map ?: return
         val current = mapLibreMap.cameraPosition
         val nextZoom = (current.zoom + delta).coerceIn(3.0, 20.0)
-        mapLibreMap.animateCamera(CameraUpdateFactory.zoomTo(nextZoom), 250)
+        runCatching { mapLibreMap.animateCamera(CameraUpdateFactory.zoomTo(nextZoom), 250) }
     }
 
     fun scrollBy(distanceX: Float, distanceY: Float) {
         val mapLibreMap = map ?: return
-        followUser = false
+        _isFollowingVehicle.value = false
         mapLibreMap.scrollBy(-distanceX, -distanceY)
     }
 
@@ -271,6 +421,15 @@ class MapSceneController(
         val builder = LatLngBounds.Builder()
         geometry.forEach { builder.include(LatLng(it.latitude, it.longitude)) }
         runCatching {
+            // Reset any 3D tilt/offset first so overview frames cleanly
+            val cur = mapLibreMap.cameraPosition
+            if (cur.tilt > 1.0) {
+                mapLibreMap.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder(cur).tilt(0.0).bearing(0.0).padding(0.0, 0.0, 0.0, 0.0).build()
+                    )
+                )
+            }
             mapLibreMap.animateCamera(
                 CameraUpdateFactory.newLatLngBounds(
                     builder.build(),
@@ -288,6 +447,9 @@ class MapSceneController(
         GamePoiIcons.registerIntoStyle(style, theme)
         style.addImage(IMAGE_PUCK, createVehiclePuckBitmap(theme))
         style.addImage(IMAGE_PIN, createDestinationPinBitmap(theme))
+        for (idx in 1..4) {
+            style.addImage("$IMAGE_STOP_PREFIX$idx", createStopMarkerBitmap(idx, theme))
+        }
 
         val labelHaloColor = if (GameMapThemes.isGta6Theme(theme)) {
             Color.parseColor("#111111")
@@ -295,7 +457,59 @@ class MapSceneController(
             theme.hudSurfaceHex.toInt()
         }
 
-        // Real-world businesses & locations styled as iconic Game Maps IRL / GTA 6 / Warzone blips
+        if (style.getSource(SOURCE_ALT_ROUTES) == null) style.addSource(GeoJsonSource(SOURCE_ALT_ROUTES))
+        if (style.getSource(SOURCE_ACTIVE_ROUTE) == null) style.addSource(GeoJsonSource(SOURCE_ACTIVE_ROUTE))
+        if (style.getSource(SOURCE_WAYPOINTS) == null) style.addSource(GeoJsonSource(SOURCE_WAYPOINTS))
+        if (style.getSource(SOURCE_DESTINATION) == null) style.addSource(GeoJsonSource(SOURCE_DESTINATION))
+        if (style.getSource(SOURCE_VEHICLE) == null) style.addSource(GeoJsonSource(SOURCE_VEHICLE))
+
+        // Route lines added before POI blips so business icons & pins stay crisp above the road line
+        style.addLayer(
+            LineLayer(LAYER_ALT_ROUTES, SOURCE_ALT_ROUTES).withProperties(
+                PropertyFactory.lineColor(Color.parseColor(theme.routeAltHex)),
+                PropertyFactory.lineWidth(6.5f),
+                PropertyFactory.lineOpacity(0.65f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+            )
+        )
+
+        style.addLayer(
+            LineLayer(LAYER_ROUTE_CASING, SOURCE_ACTIVE_ROUTE).withProperties(
+                PropertyFactory.lineColor(Color.parseColor(theme.routeCasingHex)),
+                PropertyFactory.lineWidth(
+                    Expression.interpolate(
+                        Expression.exponential(1.4f),
+                        Expression.zoom(),
+                        Expression.stop(10, 8.5f),
+                        Expression.stop(16, 16.5f),
+                        Expression.stop(19, 24f)
+                    )
+                ),
+                PropertyFactory.lineBlur(1.5f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+            )
+        )
+
+        style.addLayer(
+            LineLayer(LAYER_ROUTE_PRIMARY, SOURCE_ACTIVE_ROUTE).withProperties(
+                PropertyFactory.lineColor(Color.parseColor(theme.routePrimaryHex)),
+                PropertyFactory.lineWidth(
+                    Expression.interpolate(
+                        Expression.exponential(1.4f),
+                        Expression.zoom(),
+                        Expression.stop(10, 5.0f),
+                        Expression.stop(16, 10.5f),
+                        Expression.stop(19, 15.5f)
+                    )
+                ),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+            )
+        )
+
+        // Real-world businesses & locations styled as large authentic GTA 6 / Warzone / GTA V blips
         val poiLayer = SymbolLayer(LAYER_POI_BLIPS, SOURCE_OPENMAPTILES).apply {
             setSourceLayer("poi")
             setMinZoom(12.2f)
@@ -350,7 +564,7 @@ class MapSceneController(
             runCatching { style.addLayer(poiLayer) }
         }
 
-        // Airports / airfields (VCIA / LSIA / Warzone Exfil jet icon)
+        // Airports / airfields
         val airportLayer = SymbolLayer(LAYER_AIRPORT_BLIPS, SOURCE_OPENMAPTILES).apply {
             setSourceLayer("aerodrome_label")
             setMinZoom(9.5f)
@@ -376,56 +590,12 @@ class MapSceneController(
             runCatching { style.addLayer(airportLayer) }
         }
 
-        if (style.getSource(SOURCE_ALT_ROUTES) == null) style.addSource(GeoJsonSource(SOURCE_ALT_ROUTES))
-        if (style.getSource(SOURCE_ACTIVE_ROUTE) == null) style.addSource(GeoJsonSource(SOURCE_ACTIVE_ROUTE))
-        if (style.getSource(SOURCE_DESTINATION) == null) style.addSource(GeoJsonSource(SOURCE_DESTINATION))
-        if (style.getSource(SOURCE_VEHICLE) == null) style.addSource(GeoJsonSource(SOURCE_VEHICLE))
-
-        // Alternate routes underneath active route
+        // Intermediate stop markers (numbered 1..4)
         style.addLayer(
-            LineLayer(LAYER_ALT_ROUTES, SOURCE_ALT_ROUTES).withProperties(
-                PropertyFactory.lineColor(Color.parseColor(theme.routeAltHex)),
-                PropertyFactory.lineWidth(6.5f),
-                PropertyFactory.lineOpacity(0.65f),
-                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
-            )
-        )
-
-        // Active route outer glow / casing
-        style.addLayer(
-            LineLayer(LAYER_ROUTE_CASING, SOURCE_ACTIVE_ROUTE).withProperties(
-                PropertyFactory.lineColor(Color.parseColor(theme.routeCasingHex)),
-                PropertyFactory.lineWidth(
-                    Expression.interpolate(
-                        Expression.exponential(1.4f),
-                        Expression.zoom(),
-                        Expression.stop(10, 8f),
-                        Expression.stop(16, 15f),
-                        Expression.stop(19, 22f)
-                    )
-                ),
-                PropertyFactory.lineBlur(1.5f),
-                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
-            )
-        )
-
-        // Active route main line
-        style.addLayer(
-            LineLayer(LAYER_ROUTE_PRIMARY, SOURCE_ACTIVE_ROUTE).withProperties(
-                PropertyFactory.lineColor(Color.parseColor(theme.routePrimaryHex)),
-                PropertyFactory.lineWidth(
-                    Expression.interpolate(
-                        Expression.exponential(1.4f),
-                        Expression.zoom(),
-                        Expression.stop(10, 4.5f),
-                        Expression.stop(16, 9.5f),
-                        Expression.stop(19, 14f)
-                    )
-                ),
-                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+            SymbolLayer(LAYER_WAYPOINTS, SOURCE_WAYPOINTS).withProperties(
+                PropertyFactory.iconImage(Expression.get("icon")),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true)
             )
         )
 
@@ -439,7 +609,7 @@ class MapSceneController(
             )
         )
 
-        // Player / vehicle directional arrow puck
+        // Player / vehicle directional arrow puck (pitched flat onto road in 3D view like Google Maps!)
         style.addLayer(
             SymbolLayer(LAYER_VEHICLE, SOURCE_VEHICLE).withProperties(
                 PropertyFactory.iconImage(IMAGE_PUCK),
@@ -475,6 +645,16 @@ class MapSceneController(
         altSource.setGeoJson(FeatureCollection.fromFeatures(altFeatures))
     }
 
+    private fun updateWaypointsLayer(style: Style, state: NavigationState) {
+        val wpSource = style.getSourceAs<GeoJsonSource>(SOURCE_WAYPOINTS) ?: return
+        val features = state.waypoints.take(4).mapIndexed { idx, stop ->
+            Feature.fromGeometry(Point.fromLngLat(stop.point.longitude, stop.point.latitude)).apply {
+                addStringProperty("icon", "$IMAGE_STOP_PREFIX${idx + 1}")
+            }
+        }
+        wpSource.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
     private fun updateDestinationPin(style: Style, state: NavigationState) {
         val destSource = style.getSourceAs<GeoJsonSource>(SOURCE_DESTINATION) ?: return
         val place = state.selectedPlace ?: state.activeRoute?.destination
@@ -503,8 +683,39 @@ class MapSceneController(
         style.addImage(IMAGE_PUCK, createVehiclePuckBitmap(theme, avatar))
     }
 
+    private fun createStopMarkerBitmap(number: Int, theme: MapTheme): Bitmap {
+        val size = 76
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
+            density = 320
+        }
+        val canvas = Canvas(bmp)
+        val cx = size / 2f
+        val cy = size / 2f
+
+        canvas.drawCircle(cx, cy + 2f, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 0, 0, 0) })
+        canvas.drawCircle(cx, cy, 27f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        canvas.drawCircle(cx, cy, 27f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#18141B")
+            style = Paint.Style.STROKE
+            strokeWidth = 5f
+        })
+        canvas.drawCircle(cx, cy, 20f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = theme.hudAccentHex.toInt()
+        })
+
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 26f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val fm = textPaint.fontMetrics
+        canvas.drawText(number.toString(), cx, cy - (fm.ascent + fm.descent) / 2f, textPaint)
+        return bmp
+    }
+
     private fun createVehiclePuckBitmap(theme: MapTheme, avatar: VehicleAvatar = activeAvatar): Bitmap {
-        val size = 104
+        val size = 112
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
             density = 320
         }
@@ -518,82 +729,76 @@ class MapSceneController(
         // Authentic GTA 6 Player Arrow (white circle + thick dark charcoal ring + rounded arrowhead)
         if (avatar == VehicleAvatar.CLASSIC_ARROW && GameMapThemes.isGta6Theme(theme)) {
             val charcoal = Color.parseColor("#3B333E")
-            canvas.drawCircle(cx, cy + 2f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 0, 0, 0) })
-            canvas.drawCircle(cx, cy, 38f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-            canvas.drawCircle(cx, cy, 38f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            canvas.drawCircle(cx, cy + 2f, 42f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 0, 0, 0) })
+            canvas.drawCircle(cx, cy, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            canvas.drawCircle(cx, cy, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = charcoal
                 style = Paint.Style.STROKE
                 strokeWidth = 8.5f
             })
             val arrowPath = Path().apply {
-                moveTo(cx, cy - 23f)
-                quadTo(cx + 3f, cy - 23f, cx + 19f, cy + 16f)
-                quadTo(cx + 18f, cy + 20f, cx + 14f, cy + 18f)
-                lineTo(cx, cy + 11f)
-                lineTo(cx - 14f, cy + 18f)
-                quadTo(cx - 18f, cy + 20f, cx - 19f, cy + 16f)
-                quadTo(cx - 3f, cy - 23f, cx, cy - 23f)
+                moveTo(cx, cy - 24f)
+                quadTo(cx + 3f, cy - 24f, cx + 20f, cy + 17f)
+                quadTo(cx + 19f, cy + 21f, cx + 15f, cy + 19f)
+                lineTo(cx, cy + 12f)
+                lineTo(cx - 15f, cy + 19f)
+                quadTo(cx - 19f, cy + 21f, cx - 20f, cy + 17f)
+                quadTo(cx - 3f, cy - 24f, cx, cy - 24f)
                 close()
             }
             canvas.drawPath(arrowPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = charcoal })
             return bmp
         }
 
-        // Neon underglow / radar halo
+        // Subtle navigation radar halo
         val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ringColor
             alpha = 80
             style = Paint.Style.FILL
         }
-        canvas.drawCircle(cx, cy, 46f, haloPaint)
+        canvas.drawCircle(cx, cy, 48f, haloPaint)
 
         when (avatar) {
             VehicleAvatar.SUPERCAR -> {
-                // Sleek GTA Vice Supercar top-down sprite with headlights & neon taillights
                 val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(170, 0, 0, 0) }
-                canvas.drawRoundRect(RectF(cx - 19f, cy - 34f, cx + 21f, cy + 36f), 14f, 14f, shadow)
+                canvas.drawRoundRect(RectF(cx - 20f, cy - 35f, cx + 22f, cy + 37f), 14f, 14f, shadow)
 
                 val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor }
-                canvas.drawRoundRect(RectF(cx - 17f, cy - 33f, cx + 17f, cy + 33f), 12f, 12f, body)
+                canvas.drawRoundRect(RectF(cx - 18f, cy - 34f, cx + 18f, cy + 34f), 12f, 12f, body)
 
                 val trim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.WHITE
                     style = Paint.Style.STROKE
-                    strokeWidth = 2.5f
+                    strokeWidth = 2.8f
                 }
-                canvas.drawRoundRect(RectF(cx - 17f, cy - 33f, cx + 17f, cy + 33f), 12f, 12f, trim)
+                canvas.drawRoundRect(RectF(cx - 18f, cy - 34f, cx + 18f, cy + 34f), 12f, 12f, trim)
 
-                // Tinted windshield & rear glass
                 val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 16, 20, 32) }
-                canvas.drawRoundRect(RectF(cx - 12f, cy - 16f, cx + 12f, cy + 12f), 6f, 6f, glass)
+                canvas.drawRoundRect(RectF(cx - 13f, cy - 17f, cx + 13f, cy + 13f), 6f, 6f, glass)
 
-                // Headlight beams
                 val headlight = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FFFDE7") }
-                canvas.drawRoundRect(RectF(cx - 13f, cy - 34f, cx - 5f, cy - 29f), 2f, 2f, headlight)
-                canvas.drawRoundRect(RectF(cx + 5f, cy - 34f, cx + 13f, cy - 29f), 2f, 2f, headlight)
+                canvas.drawRoundRect(RectF(cx - 14f, cy - 35f, cx - 5f, cy - 30f), 2f, 2f, headlight)
+                canvas.drawRoundRect(RectF(cx + 5f, cy - 35f, cx + 14f, cy - 30f), 2f, 2f, headlight)
 
-                // Neon rear tailbar
                 val taillight = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ringColor }
-                canvas.drawRoundRect(RectF(cx - 13f, cy + 29f, cx + 13f, cy + 33f), 2f, 2f, taillight)
+                canvas.drawRoundRect(RectF(cx - 14f, cy + 30f, cx + 14f, cy + 34f), 2f, 2f, taillight)
             }
 
             VehicleAvatar.TACTICAL_SUV -> {
-                // Armored Warzone Tactical SUV with roof rack & heavy chassis
                 val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#3E4A3D") }
-                canvas.drawRoundRect(RectF(cx - 20f, cy - 34f, cx + 20f, cy + 34f), 7f, 7f, body)
+                canvas.drawRoundRect(RectF(cx - 21f, cy - 35f, cx + 21f, cy + 35f), 7f, 7f, body)
 
                 val armorTrim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = ringColor
                     style = Paint.Style.STROKE
-                    strokeWidth = 3f
+                    strokeWidth = 3.2f
                 }
-                canvas.drawRoundRect(RectF(cx - 20f, cy - 34f, cx + 20f, cy + 34f), 7f, 7f, armorTrim)
+                canvas.drawRoundRect(RectF(cx - 21f, cy - 35f, cx + 21f, cy + 35f), 7f, 7f, armorTrim)
 
                 val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(230, 12, 16, 14) }
-                canvas.drawRect(cx - 14f, cy - 19f, cx + 14f, cy - 7f, glass)
-                canvas.drawRect(cx - 13f, cy + 13f, cx + 13f, cy + 23f, glass)
+                canvas.drawRect(cx - 15f, cy - 20f, cx + 15f, cy - 7f, glass)
+                canvas.drawRect(cx - 14f, cy + 13f, cx + 14f, cy + 24f, glass)
 
-                // Roof tactical bars
                 val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = fillColor
                     strokeWidth = 3f
@@ -602,39 +807,37 @@ class MapSceneController(
                 canvas.drawLine(cx - 12f, cy + 6f, cx + 12f, cy + 6f, bar)
 
                 val headlight = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FFE082") }
-                canvas.drawRect(cx - 15f, cy - 35f, cx - 7f, cy - 31f, headlight)
-                canvas.drawRect(cx + 7f, cy - 35f, cx + 15f, cy - 31f, headlight)
+                canvas.drawRect(cx - 15f, cy - 36f, cx - 7f, cy - 32f, headlight)
+                canvas.drawRect(cx + 7f, cy - 36f, cx + 15f, cy - 32f, headlight)
             }
 
             VehicleAvatar.FIGHTER_JET -> {
-                // Sleek Fighter Jet pointing North
                 val jetPath = Path().apply {
-                    moveTo(cx, cy - 38f)
-                    lineTo(cx + 7f, cy - 10f)
-                    lineTo(cx + 34f, cy + 10f)
-                    lineTo(cx + 34f, cy + 17f)
+                    moveTo(cx, cy - 40f)
+                    lineTo(cx + 8f, cy - 10f)
+                    lineTo(cx + 36f, cy + 10f)
+                    lineTo(cx + 36f, cy + 18f)
                     lineTo(cx + 8f, cy + 12f)
-                    lineTo(cx + 7f, cy + 28f)
-                    lineTo(cx + 18f, cy + 34f)
-                    lineTo(cx + 18f, cy + 38f)
-                    lineTo(cx, cy + 33f)
-                    lineTo(cx - 18f, cy + 38f)
-                    lineTo(cx - 18f, cy + 34f)
-                    lineTo(cx - 7f, cy + 28f)
+                    lineTo(cx + 7f, cy + 29f)
+                    lineTo(cx + 19f, cy + 35f)
+                    lineTo(cx + 19f, cy + 40f)
+                    lineTo(cx, cy + 34f)
+                    lineTo(cx - 19f, cy + 40f)
+                    lineTo(cx - 19f, cy + 35f)
+                    lineTo(cx - 7f, cy + 29f)
                     lineTo(cx - 8f, cy + 12f)
-                    lineTo(cx - 34f, cy + 17f)
-                    lineTo(cx - 34f, cy + 10f)
-                    lineTo(cx - 7f, cy - 10f)
+                    lineTo(cx - 36f, cy + 18f)
+                    lineTo(cx - 36f, cy + 10f)
+                    lineTo(cx - 8f, cy - 10f)
                     close()
                 }
                 canvas.drawPath(jetPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor })
                 canvas.drawPath(jetPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.WHITE
                     style = Paint.Style.STROKE
-                    strokeWidth = 2.5f
+                    strokeWidth = 2.6f
                 })
-                // Glowing cockpit canopy
-                canvas.drawOval(RectF(cx - 4.5f, cy - 22f, cx + 4.5f, cy - 4f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                canvas.drawOval(RectF(cx - 5f, cy - 23f, cx + 5f, cy - 4f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = ringColor
                 })
             }
@@ -644,20 +847,20 @@ class MapSceneController(
                     color = Color.argb(235, 16, 18, 24)
                     style = Paint.Style.FILL
                 }
-                canvas.drawCircle(cx, cy, 34f, basePaint)
+                canvas.drawCircle(cx, cy, 36f, basePaint)
 
                 val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = ringColor
                     style = Paint.Style.STROKE
-                    strokeWidth = 5f
+                    strokeWidth = 5.5f
                 }
-                canvas.drawCircle(cx, cy, 33f, strokePaint)
+                canvas.drawCircle(cx, cy, 35f, strokePaint)
 
                 val arrowPath = Path().apply {
-                    moveTo(cx, cy - 23f)
-                    lineTo(cx + 17f, cy + 17f)
-                    lineTo(cx, cy + 8f)
-                    lineTo(cx - 17f, cy + 17f)
+                    moveTo(cx, cy - 24f)
+                    lineTo(cx + 18f, cy + 18f)
+                    lineTo(cx, cy + 9f)
+                    lineTo(cx - 18f, cy + 18f)
                     close()
                 }
                 canvas.drawPath(arrowPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor })
@@ -711,10 +914,12 @@ class MapSceneController(
     companion object {
         private const val IMAGE_PUCK = "gamenav-vehicle-puck"
         private const val IMAGE_PIN = "gamenav-destination-pin"
+        private const val IMAGE_STOP_PREFIX = "gamenav-stop-"
 
         private const val SOURCE_OPENMAPTILES = "openmaptiles"
         private const val SOURCE_ALT_ROUTES = "gamenav-alt-routes-source"
         private const val SOURCE_ACTIVE_ROUTE = "gamenav-active-route-source"
+        private const val SOURCE_WAYPOINTS = "gamenav-waypoints-source"
         private const val SOURCE_DESTINATION = "gamenav-destination-source"
         private const val SOURCE_VEHICLE = "gamenav-vehicle-source"
 
@@ -723,6 +928,7 @@ class MapSceneController(
         private const val LAYER_ALT_ROUTES = "gamenav-alt-routes-layer"
         private const val LAYER_ROUTE_CASING = "gamenav-route-casing-layer"
         private const val LAYER_ROUTE_PRIMARY = "gamenav-route-primary-layer"
+        private const val LAYER_WAYPOINTS = "gamenav-waypoints-layer"
         private const val LAYER_DESTINATION = "gamenav-destination-layer"
         private const val LAYER_VEHICLE = "gamenav-vehicle-layer"
     }

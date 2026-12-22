@@ -7,11 +7,16 @@ import com.gamenav.auto.core.model.LocationFix
 import com.gamenav.auto.core.model.NavRoute
 import com.gamenav.auto.core.model.NavigationState
 import com.gamenav.auto.core.model.NavigationStatus
+import com.gamenav.auto.core.model.RouteOptions
 import com.gamenav.auto.core.model.SearchPlace
+import com.gamenav.auto.core.model.VoiceMode
 import com.gamenav.auto.core.network.OsrmRoutingService
 import com.gamenav.auto.core.network.PlaceSearchService
+import com.gamenav.auto.core.network.RoadSpeedLimitService
+import com.gamenav.auto.core.storage.SavedPlacesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,14 +26,21 @@ import kotlinx.coroutines.launch
 
 /**
  * Shared navigation state machine powering both the Phone UI and Android Auto simultaneously.
+ * Includes live road speed limit resolution, multi-stop waypoints, route options, and 3-mode voice guidance.
  */
 class NavigationEngine(
     private val searchService: PlaceSearchService = PlaceSearchService(),
     private val routingService: OsrmRoutingService = OsrmRoutingService(),
+    private val speedLimitService: RoadSpeedLimitService = RoadSpeedLimitService(),
+    private val savedPlacesRepository: SavedPlacesRepository? = null,
     private val speakCallback: (String) -> Unit = {},
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 ) {
-    private val _state = MutableStateFlow(NavigationState())
+    private val _state = MutableStateFlow(
+        NavigationState(
+            recentPlaces = savedPlacesRepository?.recents?.value.orEmpty()
+        )
+    )
     val state: StateFlow<NavigationState> = _state.asStateFlow()
 
     private val simulator = RouteSimulator(scope) { simulatedFix ->
@@ -38,15 +50,89 @@ class NavigationEngine(
     private var lastAnnouncedStepIndex = -1
     private var announcedApproachForStep = -1
     private var lastRerouteMs = 0L
+    private var speedLimitJob: Job? = null
 
     fun setDistanceUnit(unit: DistanceUnit) {
         _state.update { it.copy(distanceUnit = unit) }
     }
 
     fun toggleVoiceMute(): Boolean {
-        val nextMuted = !_state.value.isVoiceMuted
-        _state.update { it.copy(isVoiceMuted = nextMuted) }
-        return nextMuted
+        val next = if (_state.value.voiceMode == VoiceMode.MUTED) VoiceMode.FULL else VoiceMode.MUTED
+        _state.update { it.copy(voiceMode = next) }
+        return next == VoiceMode.MUTED
+    }
+
+    fun cycleVoiceMode(): VoiceMode {
+        val next = when (_state.value.voiceMode) {
+            VoiceMode.FULL -> VoiceMode.ALERTS_ONLY
+            VoiceMode.ALERTS_ONLY -> VoiceMode.MUTED
+            VoiceMode.MUTED -> VoiceMode.FULL
+        }
+        _state.update { it.copy(voiceMode = next) }
+        return next
+    }
+
+    fun updateRouteOptions(transform: (RouteOptions) -> RouteOptions) {
+        val updated = transform(_state.value.routeOptions)
+        _state.update { it.copy(routeOptions = updated) }
+        recalculateCurrentTripIfActive()
+    }
+
+    fun addStop(stop: SearchPlace) {
+        val current = _state.value
+        if (current.selectedPlace == null) {
+            previewDestination(stop)
+            return
+        }
+        if (current.waypoints.any { it.id == stop.id }) return
+        val newStops = (current.waypoints + stop).take(4)
+        _state.update { it.copy(waypoints = newStops) }
+        savedPlacesRepository?.recordRecent(stop)
+        announceIfAllowed("Added stop at ${stop.name}", isAlert = true)
+        recalculateCurrentTripIfActive()
+    }
+
+    fun removeStop(stopId: String) {
+        val newStops = _state.value.waypoints.filterNot { it.id == stopId }
+        _state.update { it.copy(waypoints = newStops) }
+        recalculateCurrentTripIfActive()
+    }
+
+    private fun recalculateCurrentTripIfActive() {
+        val current = _state.value
+        val dest = current.selectedPlace ?: return
+        val wasNavigating = current.status == NavigationStatus.NAVIGATING || current.status == NavigationStatus.REROUTING
+        val wasSimulating = current.isSimulating
+        val stops = current.waypoints
+        val opts = current.routeOptions
+
+        scope.launch {
+            _state.update { it.copy(isLoadingRoute = !wasNavigating, errorMessage = null) }
+            val routes = routingService.fetchRoutes(
+                origin = _state.value.currentLocation.point,
+                destination = dest,
+                waypoints = stops,
+                options = opts
+            )
+            val primary = routes.firstOrNull() ?: return@launch
+            lastAnnouncedStepIndex = -1
+            announcedApproachForStep = -1
+            _state.update {
+                it.copy(
+                    status = if (wasNavigating) NavigationStatus.NAVIGATING else NavigationStatus.ROUTE_PREVIEW,
+                    availableRoutes = routes,
+                    selectedRouteIndex = 0,
+                    currentStepIndex = 0,
+                    distanceToNextManeuverMeters = primary.steps.firstOrNull()?.distanceMeters ?: 0.0,
+                    remainingDistanceMeters = primary.totalDistanceMeters,
+                    remainingDurationSeconds = primary.totalDurationSeconds,
+                    isLoadingRoute = false
+                )
+            }
+            if (wasNavigating && wasSimulating) {
+                simulator.start(primary, _state.value.simulationSpeedMultiplier)
+            }
+        }
     }
 
     suspend fun searchPlaces(query: String): List<SearchPlace> {
@@ -62,10 +148,13 @@ class NavigationEngine(
 
     fun previewDestination(place: SearchPlace) {
         simulator.stop()
+        savedPlacesRepository?.recordRecent(place)
         _state.update { current ->
-            val updatedRecents = (listOf(place) + current.recentPlaces.filterNot { it.id == place.id }).take(8)
+            val updatedRecents = savedPlacesRepository?.recents?.value
+                ?: (listOf(place) + current.recentPlaces.filterNot { it.id == place.id }).take(10)
             current.copy(
                 selectedPlace = place,
+                waypoints = emptyList(),
                 isLoadingRoute = true,
                 isSimulating = false,
                 errorMessage = null,
@@ -74,11 +163,16 @@ class NavigationEngine(
         }
 
         scope.launch {
-            val origin = _state.value.currentLocation.point
-            val routes = routingService.fetchRoutes(origin, place)
+            val current = _state.value
+            val routes = routingService.fetchRoutes(
+                origin = current.currentLocation.point,
+                destination = place,
+                waypoints = emptyList(),
+                options = current.routeOptions
+            )
             val primary = routes.firstOrNull()
-            _state.update { current ->
-                current.copy(
+            _state.update { s ->
+                s.copy(
                     status = if (primary != null) NavigationStatus.ROUTE_PREVIEW else NavigationStatus.IDLE,
                     availableRoutes = routes,
                     selectedRouteIndex = 0,
@@ -122,9 +216,11 @@ class NavigationEngine(
             )
         }
 
+        refreshSpeedLimitAsync(_state.value.currentLocation.point, force = true)
+
         val firstStep = route.steps.firstOrNull()
         if (firstStep != null) {
-            announceIfUnmuted(firstStep.instruction)
+            announceIfAllowed(firstStep.instruction, isAlert = true)
             lastAnnouncedStepIndex = 0
         }
 
@@ -137,9 +233,8 @@ class NavigationEngine(
 
     fun startQuickDemoDrive() {
         val origin = _state.value.currentLocation.point
-        // Pick a nearby ~2 km destination or Miami Beach cruise if near default
         val target = if (GeoMath.distanceMeters(origin, GeoPoint(25.7826, -80.1304)) < 15_000) {
-            PlaceSearchService.DEMO_DESTINATIONS[1] // Bayside Marketplace across MacArthur Causeway
+            PlaceSearchService.DEMO_DESTINATIONS[1]
         } else {
             SearchPlace(
                 id = "demo_nearby",
@@ -150,8 +245,15 @@ class NavigationEngine(
             )
         }
         scope.launch {
-            _state.update { it.copy(selectedPlace = target, isLoadingRoute = true, errorMessage = null) }
-            val routes = routingService.fetchRoutes(origin, target)
+            _state.update {
+                it.copy(
+                    selectedPlace = target,
+                    waypoints = emptyList(),
+                    isLoadingRoute = true,
+                    errorMessage = null
+                )
+            }
+            val routes = routingService.fetchRoutes(origin, target, options = _state.value.routeOptions)
             val primary = routes.firstOrNull() ?: return@launch
             _state.update {
                 it.copy(
@@ -185,6 +287,7 @@ class NavigationEngine(
             it.copy(
                 status = NavigationStatus.IDLE,
                 selectedPlace = null,
+                waypoints = emptyList(),
                 availableRoutes = emptyList(),
                 selectedRouteIndex = 0,
                 currentStepIndex = 0,
@@ -205,9 +308,9 @@ class NavigationEngine(
 
     fun onLocationUpdate(fix: LocationFix, isRealGps: Boolean = true) {
         val current = _state.value
-        // Ignore real GPS ticks while simulating a demo drive
         if (isRealGps && current.isSimulating) return
 
+        val firstRealFix = isRealGps && !current.hasRealGpsFix
         val updatedFix = if (fix.bearing == 0f && current.currentLocation.point != fix.point &&
             GeoMath.distanceMeters(current.currentLocation.point, fix.point) > 2.0
         ) {
@@ -215,6 +318,9 @@ class NavigationEngine(
         } else {
             fix
         }
+
+        // Continuously keep current road name & posted speed limit up to date (throttled internally)
+        refreshSpeedLimitAsync(updatedFix.point, force = firstRealFix)
 
         if (current.status != NavigationStatus.NAVIGATING) {
             _state.update {
@@ -230,6 +336,16 @@ class NavigationEngine(
         processActiveNavigationFix(updatedFix, route, isRealGps)
     }
 
+    private fun refreshSpeedLimitAsync(point: GeoPoint, force: Boolean = false) {
+        if (speedLimitJob?.isActive == true && !force) return
+        speedLimitJob = scope.launch {
+            val info = speedLimitService.fetchRoadSpeedInfo(point, forceRefresh = force)
+            if (info != null) {
+                _state.update { it.copy(currentRoadInfo = info) }
+            }
+        }
+    }
+
     private fun processActiveNavigationFix(fix: LocationFix, route: NavRoute, isRealGps: Boolean) {
         val snap = GeoMath.snapToRoute(fix.point, route.geometry)
         val distToDest = GeoMath.distanceMeters(fix.point, route.destination.point)
@@ -237,7 +353,7 @@ class NavigationEngine(
         // Check arrival within 35 meters of destination
         if (distToDest <= ARRIVAL_RADIUS_METERS || snap.remainingDistanceMeters <= ARRIVAL_RADIUS_METERS) {
             simulator.stop()
-            announceIfUnmuted("You have arrived at ${route.destination.name}")
+            announceIfAllowed("You have arrived at ${route.destination.name}", isAlert = true)
             _state.update {
                 it.copy(
                     status = NavigationStatus.ARRIVED,
@@ -277,14 +393,14 @@ class NavigationEngine(
         val upcomingStep = route.steps.getOrNull(stepIdx + 1) ?: route.steps.last()
         val distToUpcoming = GeoMath.distanceMeters(fix.point, upcomingStep.maneuverLocation)
 
-        // Voice guidance: approach alert at ~350m and immediate turn alert at ~75m
+        // Voice guidance: approach alert at ~350m and immediate turn alert at ~95m
         val unit = _state.value.distanceUnit
         if (stepIdx != lastAnnouncedStepIndex && distToUpcoming < 95.0) {
-            announceIfUnmuted(upcomingStep.instruction)
+            announceIfAllowed(upcomingStep.instruction, isAlert = true)
             lastAnnouncedStepIndex = stepIdx
         } else if (announcedApproachForStep != stepIdx && distToUpcoming in 180.0..420.0) {
             val spokenDist = GeoMath.formatSpokenDistance(distToUpcoming, unit)
-            announceIfUnmuted("In $spokenDist, ${upcomingStep.instruction}")
+            announceIfAllowed("In $spokenDist, ${upcomingStep.instruction}", isAlert = false)
             announcedApproachForStep = stepIdx
         }
 
@@ -306,10 +422,16 @@ class NavigationEngine(
 
     private fun triggerAutoReroute(fix: LocationFix, destination: SearchPlace) {
         lastRerouteMs = System.currentTimeMillis()
-        announceIfUnmuted("Rerouting")
+        announceIfAllowed("Rerouting", isAlert = true)
         _state.update { it.copy(status = NavigationStatus.REROUTING, currentLocation = fix) }
         scope.launch {
-            val routes = routingService.fetchRoutes(fix.point, destination)
+            val current = _state.value
+            val routes = routingService.fetchRoutes(
+                origin = fix.point,
+                destination = destination,
+                waypoints = current.waypoints,
+                options = current.routeOptions
+            )
             val primary = routes.firstOrNull()
             if (primary != null) {
                 lastAnnouncedStepIndex = -1
@@ -331,9 +453,11 @@ class NavigationEngine(
         }
     }
 
-    private fun announceIfUnmuted(text: String) {
-        if (!_state.value.isVoiceMuted) {
-            speakCallback(text)
+    private fun announceIfAllowed(text: String, isAlert: Boolean) {
+        when (_state.value.voiceMode) {
+            VoiceMode.FULL -> speakCallback(text)
+            VoiceMode.ALERTS_ONLY -> if (isAlert) speakCallback(text)
+            VoiceMode.MUTED -> Unit
         }
     }
 

@@ -7,6 +7,8 @@ import com.gamenav.auto.core.location.LiveLocationTracker
 import com.gamenav.auto.core.nav.NavigationEngine
 import com.gamenav.auto.core.network.OsrmRoutingService
 import com.gamenav.auto.core.network.PlaceSearchService
+import com.gamenav.auto.core.network.RoadSpeedLimitService
+import com.gamenav.auto.core.storage.SavedPlacesRepository
 import com.gamenav.auto.core.theme.ThemeRepository
 import com.gamenav.auto.core.voice.VoiceGuidanceManager
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +20,8 @@ import org.maplibre.android.MapLibre
 class GameNavApplication : Application() {
 
     lateinit var themeRepository: ThemeRepository
+        private set
+    lateinit var savedPlacesRepository: SavedPlacesRepository
         private set
     lateinit var voiceGuidance: VoiceGuidanceManager
         private set
@@ -33,7 +37,6 @@ class GameNavApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // Never register CrashGuard inside the isolated :crash diagnostic process
         if (!isCrashProcess()) {
             CrashGuard.install(this)
         }
@@ -46,10 +49,13 @@ class GameNavApplication : Application() {
         }
 
         themeRepository = ThemeRepository(this)
+        savedPlacesRepository = SavedPlacesRepository(this)
         voiceGuidance = VoiceGuidanceManager(this)
         navigationEngine = NavigationEngine(
             searchService = PlaceSearchService(),
             routingService = OsrmRoutingService(),
+            speedLimitService = RoadSpeedLimitService(),
+            savedPlacesRepository = savedPlacesRepository,
             speakCallback = { text -> voiceGuidance.speak(text) },
             scope = appScope
         )
@@ -57,13 +63,11 @@ class GameNavApplication : Application() {
             navigationEngine.onLocationUpdate(fix, isRealGps = true)
         }
 
-        // Sync persisted distance unit into NavigationEngine
         appScope.launch {
             themeRepository.distanceUnit.collect { unit ->
                 navigationEngine.setDistanceUnit(unit)
             }
         }
-        // Sync mute flag into VoiceGuidanceManager
         appScope.launch {
             navigationEngine.state.collect { navState ->
                 voiceGuidance.isMuted = navState.isVoiceMuted

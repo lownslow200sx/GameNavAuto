@@ -334,10 +334,19 @@ class CarNavigationScreen(
                     accentColor = accent
                 )
 
+                val roadBanner = buildString {
+                    val road = navState.currentRoadName.ifBlank { navState.currentStep?.roadName.orEmpty() }
+                    if (road.isNotBlank()) append(road)
+                    val limit = navState.currentSpeedLimitDisplay
+                    if (limit != null) {
+                        if (isNotEmpty()) append(" • ")
+                        append("Limit $limit ${navState.speedUnitLabel}")
+                    }
+                }
                 val trip = Trip.Builder()
                     .addDestination(dest, destEstimate)
                     .addStep(buildCarStep(upcomingStep), stepEstimate)
-                    .setCurrentRoad(navState.currentStep?.roadName ?: "")
+                    .setCurrentRoad(roadBanner)
                     .build()
 
                 runCatching { navManager.updateTrip(trip) }

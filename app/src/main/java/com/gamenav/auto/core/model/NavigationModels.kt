@@ -43,6 +43,54 @@ enum class ManeuverType {
     ARRIVE
 }
 
+enum class LaneDirection {
+    SHARP_LEFT,
+    LEFT,
+    SLIGHT_LEFT,
+    STRAIGHT,
+    SLIGHT_RIGHT,
+    RIGHT,
+    SHARP_RIGHT,
+    UTURN
+}
+
+data class LaneInfo(
+    val directions: List<LaneDirection>,
+    val isValid: Boolean
+)
+
+data class RouteOptions(
+    val avoidTolls: Boolean = false,
+    val avoidHighways: Boolean = false,
+    val avoidFerries: Boolean = false
+) {
+    val hasAnyAvoidance: Boolean
+        get() = avoidTolls || avoidHighways || avoidFerries
+}
+
+data class RoadSpeedInfo(
+    val speedLimitMph: Int? = null,
+    val speedLimitKmh: Int? = null,
+    val roadName: String = "",
+    val highwayClass: String = "",
+    val isEstimated: Boolean = false
+) {
+    fun displayLimit(unit: DistanceUnit): Int? = when (unit) {
+        DistanceUnit.IMPERIAL -> speedLimitMph ?: speedLimitKmh?.let { kmh ->
+            (((kmh * 0.621371) / 5.0).roundToInt() * 5).coerceAtLeast(10)
+        }
+        DistanceUnit.METRIC -> speedLimitKmh ?: speedLimitMph?.let { mph ->
+            (((mph * 1.60934) / 5.0).roundToInt() * 5).coerceAtLeast(15)
+        }
+    }
+}
+
+enum class VoiceMode(val label: String) {
+    FULL("Voice On"),
+    ALERTS_ONLY("Alerts Only"),
+    MUTED("Muted")
+}
+
 data class RouteStep(
     val instruction: String,
     val roadName: String,
@@ -50,7 +98,8 @@ data class RouteStep(
     val maneuverLocation: GeoPoint,
     val distanceMeters: Double,
     val durationSeconds: Double,
-    val geometryStartIndex: Int = 0
+    val geometryStartIndex: Int = 0,
+    val lanes: List<LaneInfo> = emptyList()
 )
 
 data class NavRoute(
@@ -60,7 +109,8 @@ data class NavRoute(
     val geometry: List<GeoPoint>,
     val steps: List<RouteStep>,
     val totalDistanceMeters: Double,
-    val totalDurationSeconds: Double
+    val totalDurationSeconds: Double,
+    val waypoints: List<SearchPlace> = emptyList()
 )
 
 enum class DistanceUnit {
@@ -86,6 +136,8 @@ data class NavigationState(
     ),
     val hasRealGpsFix: Boolean = false,
     val selectedPlace: SearchPlace? = null,
+    val waypoints: List<SearchPlace> = emptyList(),
+    val routeOptions: RouteOptions = RouteOptions(),
     val availableRoutes: List<NavRoute> = emptyList(),
     val selectedRouteIndex: Int = 0,
     val currentStepIndex: Int = 0,
@@ -94,12 +146,16 @@ data class NavigationState(
     val remainingDurationSeconds: Double = 0.0,
     val isSimulating: Boolean = false,
     val simulationSpeedMultiplier: Float = 1f,
-    val isVoiceMuted: Boolean = false,
+    val voiceMode: VoiceMode = VoiceMode.FULL,
     val isLoadingRoute: Boolean = false,
     val errorMessage: String? = null,
     val distanceUnit: DistanceUnit = DistanceUnit.IMPERIAL,
-    val recentPlaces: List<SearchPlace> = emptyList()
+    val recentPlaces: List<SearchPlace> = emptyList(),
+    val currentRoadInfo: RoadSpeedInfo = RoadSpeedInfo()
 ) {
+    val isVoiceMuted: Boolean
+        get() = voiceMode == VoiceMode.MUTED
+
     val activeRoute: NavRoute?
         get() = availableRoutes.getOrNull(selectedRouteIndex)
 
@@ -117,4 +173,26 @@ data class NavigationState(
 
     val speedUnitLabel: String
         get() = if (distanceUnit == DistanceUnit.IMPERIAL) "MPH" else "KM/H"
+
+    val currentSpeedLimitDisplay: Int?
+        get() = currentRoadInfo.displayLimit(distanceUnit)
+
+    val isSpeeding: Boolean
+        get() {
+            val limit = currentSpeedLimitDisplay ?: return false
+            val grace = if (distanceUnit == DistanceUnit.IMPERIAL) 5 else 8
+            return speedDisplayValue >= limit + grace
+        }
+
+    val currentRoadName: String
+        get() = currentRoadInfo.roadName.ifBlank {
+            currentStep?.roadName.orEmpty()
+        }
+
+    val tripProgressFraction: Float
+        get() {
+            val total = activeRoute?.totalDistanceMeters ?: return 0f
+            if (total <= 1.0) return 0f
+            return (1.0 - (remainingDistanceMeters / total)).coerceIn(0.0, 1.0).toFloat()
+        }
 }
