@@ -1,0 +1,1112 @@
+package com.gamenav.auto.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Directions
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.gamenav.auto.core.geo.GeoMath
+import com.gamenav.auto.core.model.DistanceUnit
+import com.gamenav.auto.core.model.NavigationState
+import com.gamenav.auto.core.model.NavigationStatus
+import com.gamenav.auto.core.model.SearchPlace
+import com.gamenav.auto.core.nav.NavigationEngine
+import com.gamenav.auto.core.network.PlaceSearchService
+import com.gamenav.auto.core.theme.GameMapThemes
+import com.gamenav.auto.core.theme.MapTheme
+import com.gamenav.auto.core.theme.ThemeRepository
+import com.gamenav.auto.map.MapSceneController
+import com.gamenav.auto.ui.components.FloatingMapActionButton
+import com.gamenav.auto.ui.components.NavigationManeuverBanner
+import com.gamenav.auto.ui.components.SpeedometerBadge
+import com.gamenav.auto.ui.components.ThemePreviewCard
+import com.gamenav.auto.ui.components.maneuverIcon
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.maplibre.android.maps.MapView
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GameNavPhoneScreen(
+    themeRepository: ThemeRepository,
+    navigationEngine: NavigationEngine,
+    onRequestLocationPermission: () -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+
+    val activeTheme by themeRepository.activeTheme.collectAsState()
+    val activeAvatar by themeRepository.activeAvatar.collectAsState()
+    val distanceUnit by themeRepository.distanceUnit.collectAsState()
+    val navState by navigationEngine.state.collectAsState()
+
+    val sceneController = remember { MapSceneController(context, themeRepository) }
+
+    var isSearchExpanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<SearchPlace>>(emptyList()) }
+    var isSearching by remember { mutableStateOf(false) }
+    var showThemeSheet by remember { mutableStateOf(false) }
+    var showStepsSheet by remember { mutableStateOf(false) }
+
+    // Keep MapView lifecycle cleanly bound to Activity
+    val mapView = remember {
+        MapView(context).apply { onCreate(null) }
+    }
+
+    DisposableEffect(lifecycleOwner, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                Lifecycle.Event.ON_DESTROY -> {
+                    sceneController.detachMap()
+                    mapView.onDestroy()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(activeTheme) {
+        sceneController.applyTheme(activeTheme)
+    }
+
+    LaunchedEffect(activeAvatar) {
+        sceneController.applyAvatar(activeAvatar)
+    }
+
+    LaunchedEffect(navState) {
+        sceneController.renderState(navState)
+    }
+
+    // Debounced live autocomplete search (Google Maps style)
+    LaunchedEffect(searchQuery, isSearchExpanded) {
+        if (!isSearchExpanded || searchQuery.isBlank()) {
+            searchResults = emptyList()
+            isSearching = false
+            return@LaunchedEffect
+        }
+        delay(320L)
+        isSearching = true
+        searchResults = navigationEngine.searchPlaces(searchQuery)
+        isSearching = false
+    }
+
+    val cardColor = Color(activeTheme.hudCardHex).copy(alpha = 0.94f)
+    val accentColor = Color(activeTheme.hudAccentHex)
+    val secondaryColor = Color(activeTheme.hudSecondaryHex)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 1. Fullscreen live MapLibre Vector Map
+        AndroidView(
+            factory = {
+                mapView.apply {
+                    getMapAsync { mapLibreMap ->
+                        sceneController.attachMap(
+                            mapLibreMap = mapLibreMap,
+                            initialTheme = activeTheme,
+                            initialState = navState,
+                            onMapLongClick = { tappedPoint ->
+                                navigationEngine.selectPointOnMap(tappedPoint)
+                            },
+                            onPoiClick = { poiPlace ->
+                                navigationEngine.previewDestination(poiPlace)
+                            }
+                        )
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // 2. Top UI Layer (Google Maps Search Pill OR Active Turn-by-Turn Banner)
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            when (navState.status) {
+                NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> {
+                    val step = navState.nextStep ?: navState.currentStep
+                    val afterNext = navState.activeRoute?.steps?.getOrNull(navState.currentStepIndex + 2)
+                    if (step != null) {
+                        NavigationManeuverBanner(
+                            currentStep = step,
+                            nextStep = afterNext,
+                            distanceToTurnMeters = navState.distanceToNextManeuverMeters,
+                            unit = navState.distanceUnit,
+                            isRerouting = navState.status == NavigationStatus.REROUTING,
+                            theme = activeTheme
+                        )
+                    }
+                }
+
+                else -> {
+                    // Floating Google Maps-style Search Bar Pill
+                    Surface(
+                        onClick = { isSearchExpanded = true },
+                        color = cardColor,
+                        shape = RoundedCornerShape(28.dp),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = "Search",
+                                tint = secondaryColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = navState.selectedPlace?.name ?: "Search here (or long-press map)",
+                                color = if (navState.selectedPlace != null) Color.White else Color.White.copy(alpha = 0.65f),
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                color = accentColor.copy(alpha = 0.24f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.clickable { showThemeSheet = true }
+                            ) {
+                                Text(
+                                    text = activeTheme.title,
+                                    color = secondaryColor,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Google Maps-style Category Chips (Gas, Food, Coffee, Parking, Demo)
+                    if (navState.status == NavigationStatus.IDLE) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                        ) {
+                            PlaceSearchService.QUICK_CATEGORIES.forEach { (label, queryTerm) ->
+                                Surface(
+                                    onClick = {
+                                        searchQuery = queryTerm
+                                        isSearchExpanded = true
+                                    },
+                                    color = cardColor,
+                                    shape = RoundedCornerShape(20.dp),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                                    shadowElevation = 4.dp
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = { navigationEngine.startQuickDemoDrive() },
+                                color = accentColor.copy(alpha = 0.9f),
+                                shape = RoundedCornerShape(20.dp),
+                                shadowElevation = 4.dp
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "Demo Drive",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Right-side Floating Map Controls (Layers/Themes, Voice, Compass, Recenter, Directions)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 14.dp)
+        ) {
+            // Map Layers / Game Themes button (like Google Maps Layers FAB)
+            FloatingMapActionButton(
+                icon = Icons.Rounded.Layers,
+                contentDescription = "Game Map Themes",
+                containerColor = cardColor,
+                iconTint = secondaryColor,
+                borderColor = accentColor.copy(alpha = 0.6f),
+                onClick = { showThemeSheet = true }
+            )
+
+            // Voice toggle during navigation
+            if (navState.status == NavigationStatus.NAVIGATING || navState.status == NavigationStatus.REROUTING) {
+                FloatingMapActionButton(
+                    icon = if (navState.isVoiceMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = "Toggle voice guidance",
+                    containerColor = cardColor,
+                    iconTint = if (navState.isVoiceMuted) Color.White.copy(alpha = 0.5f) else Color.White,
+                    onClick = { navigationEngine.toggleVoiceMute() }
+                )
+            }
+
+            // Compass / North reset
+            FloatingMapActionButton(
+                icon = Icons.Rounded.Explore,
+                contentDescription = "Reset north",
+                containerColor = cardColor,
+                onClick = { sceneController.resetNorth() }
+            )
+
+            // Recenter on live GPS / vehicle puck
+            FloatingMapActionButton(
+                icon = Icons.Rounded.MyLocation,
+                contentDescription = "My Location",
+                containerColor = cardColor,
+                iconTint = secondaryColor,
+                onClick = {
+                    onRequestLocationPermission()
+                    sceneController.recenter()
+                }
+            )
+
+            // Iconic Google Maps Directions button when idle
+            if (navState.status == NavigationStatus.IDLE) {
+                Surface(
+                    onClick = { isSearchExpanded = true },
+                    color = accentColor,
+                    shape = RoundedCornerShape(16.dp),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.size(54.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Directions,
+                            contentDescription = "Directions",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Bottom-Left Speedometer & Simulator Speed Control during active nav / free-drive
+        if (navState.status == NavigationStatus.NAVIGATING || navState.status == NavigationStatus.REROUTING) {
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(start = 14.dp, bottom = 104.dp)
+            ) {
+                SpeedometerBadge(
+                    speedValue = navState.speedDisplayValue,
+                    unitLabel = navState.speedUnitLabel,
+                    bearingDegrees = navState.currentLocation.bearing,
+                    theme = activeTheme
+                )
+                if (navState.isSimulating) {
+                    Surface(
+                        onClick = { navigationEngine.cycleSimulationSpeed() },
+                        color = accentColor.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(14.dp),
+                        shadowElevation = 6.dp
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Speed,
+                                contentDescription = "Sim speed",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "SIM ${navState.simulationSpeedMultiplier.toInt()}x",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Loading indicator while calculating route
+        if (navState.isLoadingRoute) {
+            Surface(
+                color = cardColor,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, accentColor),
+                modifier = Modifier.align(Alignment.Center)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = secondaryColor,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text("Calculating route...", color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        // 6. Bottom Panel (Route Preview / Active Nav Footer / Arrival Card)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(14.dp)
+        ) {
+            when (navState.status) {
+                NavigationStatus.ROUTE_PREVIEW -> {
+                    RoutePreviewCard(
+                        navState = navState,
+                        theme = activeTheme,
+                        onSelectAlternative = { navigationEngine.selectRouteAlternative(it) },
+                        onStartLive = { navigationEngine.startNavigation(simulate = false) },
+                        onStartSimulate = { navigationEngine.startNavigation(simulate = true) },
+                        onShowSteps = { showStepsSheet = true },
+                        onClose = { navigationEngine.clearPreview() }
+                    )
+                }
+
+                NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> {
+                    ActiveNavigationFooter(
+                        navState = navState,
+                        theme = activeTheme,
+                        onShowSteps = { showStepsSheet = true },
+                        onStop = { navigationEngine.stopNavigation() }
+                    )
+                }
+
+                NavigationStatus.ARRIVED -> {
+                    Surface(
+                        color = cardColor,
+                        shape = RoundedCornerShape(22.dp),
+                        border = BorderStroke(2.dp, secondaryColor),
+                        shadowElevation = 10.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(18.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "MISSION COMPLETE",
+                                    color = secondaryColor,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 1.2.sp
+                                )
+                                Text(
+                                    text = "Arrived at ${navState.selectedPlace?.name ?: "destination"}",
+                                    color = Color.White,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Button(
+                                onClick = { navigationEngine.stopNavigation() },
+                                colors = ButtonDefaults.buttonColors(containerColor = accentColor)
+                            ) {
+                                Text("Done", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                NavigationStatus.IDLE -> {
+                    // Subtle theme status pill at the bottom (keeps map clean like Google Maps)
+                    Surface(
+                        onClick = { showThemeSheet = true },
+                        color = cardColor.copy(alpha = 0.88f),
+                        shape = RoundedCornerShape(22.dp),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f)),
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DirectionsCar,
+                                contentDescription = null,
+                                tint = secondaryColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "${activeTheme.title} (${activeTheme.gameTag}) • Android Auto Ready",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Full-screen Google Maps-style Search Overlay
+        if (isSearchExpanded) {
+            SearchOverlayScreen(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                results = searchResults,
+                recentPlaces = navState.recentPlaces,
+                isSearching = isSearching,
+                origin = navState.currentLocation.point,
+                unit = navState.distanceUnit,
+                theme = activeTheme,
+                onSelectPlace = { place ->
+                    isSearchExpanded = false
+                    searchQuery = ""
+                    navigationEngine.previewDestination(place)
+                },
+                onClose = {
+                    isSearchExpanded = false
+                }
+            )
+        }
+    }
+
+    // 8. Game Map Themes & Settings Bottom Sheet
+    if (showThemeSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showThemeSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Color(activeTheme.hudSurfaceHex)
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                    .navigationBarsPadding()
+            ) {
+                Text(
+                    text = "Game Map Themes",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    text = "Changes sync live to both your phone and Android Auto display.",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 13.sp
+                )
+
+                GameMapThemes.ALL.forEach { theme ->
+                    ThemePreviewCard(
+                        theme = theme,
+                        isSelected = theme.id == activeTheme.id,
+                        onClick = {
+                            themeRepository.selectTheme(theme)
+                            showThemeSheet = false
+                        }
+                    )
+                }
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+
+                Text(
+                    text = "Garage — Vehicle Avatar",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                ) {
+                    com.gamenav.auto.core.theme.VehicleAvatar.entries.forEach { avatar ->
+                        val selected = avatar == activeAvatar
+                        Surface(
+                            onClick = { themeRepository.selectAvatar(avatar) },
+                            color = if (selected) accentColor.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.07f),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                width = if (selected) 1.8.dp else 1.dp,
+                                color = if (selected) accentColor else Color.White.copy(alpha = 0.14f)
+                            )
+                        ) {
+                            Text(
+                                text = avatar.label,
+                                color = if (selected) secondaryColor else Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        Text("Distance Units", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (distanceUnit == DistanceUnit.IMPERIAL) "Miles, feet, MPH" else "Kilometers, meters, KM/H",
+                            color = Color.White.copy(alpha = 0.65f),
+                            fontSize = 12.sp
+                        )
+                    }
+                    OutlinedButton(onClick = { themeRepository.toggleDistanceUnit() }) {
+                        Text(
+                            if (distanceUnit == DistanceUnit.IMPERIAL) "Switch to Metric" else "Switch to Imperial",
+                            color = secondaryColor
+                        )
+                    }
+                }
+
+                Surface(
+                    color = Color.White.copy(alpha = 0.06f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = "Android Auto Sideload Tip",
+                            color = secondaryColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "To see a sideloaded APK in Android Auto: open Phone Settings → Android Auto → tap Version 10 times to enable Developer Settings → enable Unknown Sources.",
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Unofficial artistic map themes inspired by video games. Powered by OpenStreetMap, OpenFreeMap, and OSRM.",
+                    color = Color.White.copy(alpha = 0.45f),
+                    fontSize = 10.sp
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+    }
+
+    // 9. Turn-by-Turn Steps Sheet
+    if (showStepsSheet && navState.activeRoute != null) {
+        val route = navState.activeRoute!!
+        ModalBottomSheet(
+            onDismissRequest = { showStepsSheet = false },
+            containerColor = Color(activeTheme.hudSurfaceHex)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 480.dp)
+                    .padding(horizontal = 18.dp)
+                    .navigationBarsPadding()
+            ) {
+                Text(
+                    text = "Turn-by-Turn Steps (${route.steps.size})",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(route.steps) { step ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(activeTheme.hudCardHex), RoundedCornerShape(12.dp))
+                                .padding(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = maneuverIcon(step.maneuverType),
+                                contentDescription = null,
+                                tint = secondaryColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(step.instruction, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                if (step.distanceMeters > 0) {
+                                    Text(
+                                        GeoMath.formatDistance(step.distanceMeters, navState.distanceUnit),
+                                        color = Color.White.copy(alpha = 0.65f),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutePreviewCard(
+    navState: NavigationState,
+    theme: MapTheme,
+    onSelectAlternative: (Int) -> Unit,
+    onStartLive: () -> Unit,
+    onStartSimulate: () -> Unit,
+    onShowSteps: () -> Unit,
+    onClose: () -> Unit
+) {
+    val route = navState.activeRoute ?: return
+    val accent = Color(theme.hudAccentHex)
+    val secondary = Color(theme.hudSecondaryHex)
+
+    Surface(
+        color = Color(theme.hudCardHex).copy(alpha = 0.96f),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.65f)),
+        shadowElevation = 12.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = route.destination.name,
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${GeoMath.formatDuration(route.totalDurationSeconds)} (${GeoMath.formatDistance(route.totalDistanceMeters, navState.distanceUnit)}) • ETA ${GeoMath.formatEtaClock(route.totalDurationSeconds)}",
+                        color = secondary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
+                }
+            }
+
+            if (navState.availableRoutes.size > 1) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    navState.availableRoutes.forEachIndexed { idx, alt ->
+                        val selected = idx == navState.selectedRouteIndex
+                        Surface(
+                            onClick = { onSelectAlternative(idx) },
+                            color = if (selected) accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.06f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) accent else Color.White.copy(alpha = 0.14f)
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(
+                                    text = GeoMath.formatDuration(alt.totalDurationSeconds),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    text = "${GeoMath.formatDistance(alt.totalDistanceMeters, navState.distanceUnit)} • ${alt.summary}",
+                                    color = Color.White.copy(alpha = 0.7f),
+                                    fontSize = 11.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = onStartLive,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    shape = RoundedCornerShape(24.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                    modifier = Modifier.weight(1.2f)
+                ) {
+                    Icon(Icons.Rounded.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Start", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                }
+
+                OutlinedButton(
+                    onClick = onStartSimulate,
+                    shape = RoundedCornerShape(24.dp),
+                    border = BorderStroke(1.5.dp, secondary),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = secondary, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Simulate", color = secondary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+
+                Surface(
+                    onClick = onShowSteps,
+                    color = Color.White.copy(alpha = 0.08f),
+                    shape = CircleShape,
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Rounded.List, contentDescription = "Steps", tint = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveNavigationFooter(
+    navState: NavigationState,
+    theme: MapTheme,
+    onShowSteps: () -> Unit,
+    onStop: () -> Unit
+) {
+    val accent = Color(theme.hudAccentHex)
+    val secondary = Color(theme.hudSecondaryHex)
+
+    Surface(
+        color = Color(theme.hudCardHex).copy(alpha = 0.96f),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.65f)),
+        shadowElevation = 12.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Surface(
+                onClick = onStop,
+                color = Color(0xFFE53935),
+                shape = CircleShape,
+                modifier = Modifier.size(46.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Close, contentDescription = "End navigation", tint = Color.White)
+                }
+            }
+
+            Spacer(Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = GeoMath.formatDuration(navState.remainingDurationSeconds),
+                    color = secondary,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    text = "${GeoMath.formatDistance(navState.remainingDistanceMeters, navState.distanceUnit)} • ${GeoMath.formatEtaClock(navState.remainingDurationSeconds)}",
+                    color = Color.White.copy(alpha = 0.8f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            IconButton(onClick = onShowSteps) {
+                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = "All steps", tint = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchOverlayScreen(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    results: List<SearchPlace>,
+    recentPlaces: List<SearchPlace>,
+    isSearching: Boolean,
+    origin: com.gamenav.auto.core.model.GeoPoint,
+    unit: DistanceUnit,
+    theme: MapTheme,
+    onSelectPlace: (SearchPlace) -> Unit,
+    onClose: () -> Unit
+) {
+    val bg = Color(theme.hudSurfaceHex)
+    val accent = Color(theme.hudAccentHex)
+    val secondary = Color(theme.hudSecondaryHex)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            IconButton(onClick = onClose) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
+            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = { Text("Search destination, address, or POI...", color = Color.White.copy(alpha = 0.5f)) },
+                singleLine = true,
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = Color.White)
+                        }
+                    }
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = accent,
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                    cursorColor = secondary
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {}),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        if (isSearching) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+                CircularProgressIndicator(color = secondary)
+            }
+        }
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+            if (query.isNotBlank()) {
+                items(results) { place ->
+                    PlaceResultRow(place = place, origin = origin, unit = unit, isRecent = false, theme = theme) {
+                        onSelectPlace(place)
+                    }
+                }
+            } else {
+                if (recentPlaces.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "RECENT",
+                            color = secondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                        )
+                    }
+                    items(recentPlaces) { place ->
+                        PlaceResultRow(place = place, origin = origin, unit = unit, isRecent = true, theme = theme) {
+                            onSelectPlace(place)
+                        }
+                    }
+                }
+
+                item {
+                    Text(
+                        text = "QUICK DEMO DRIVES",
+                        color = accent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                    )
+                }
+                items(PlaceSearchService.DEMO_DESTINATIONS) { demo ->
+                    PlaceResultRow(place = demo, origin = origin, unit = unit, isRecent = false, theme = theme) {
+                        onSelectPlace(demo)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceResultRow(
+    place: SearchPlace,
+    origin: com.gamenav.auto.core.model.GeoPoint,
+    unit: DistanceUnit,
+    isRecent: Boolean,
+    theme: MapTheme,
+    onClick: () -> Unit
+) {
+    val dist = GeoMath.formatDistance(GeoMath.distanceMeters(origin, place.point), unit)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(theme.hudCardHex), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(14.dp)
+    ) {
+        Icon(
+            imageVector = if (isRecent) Icons.Rounded.History else Icons.Rounded.Place,
+            contentDescription = null,
+            tint = Color(theme.hudSecondaryHex),
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = place.name,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = place.subtitle,
+                color = Color.White.copy(alpha = 0.65f),
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = dist,
+            color = Color(theme.hudAccentHex),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
