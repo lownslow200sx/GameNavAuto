@@ -13,35 +13,43 @@ class VoiceGuidanceManager(context: Context) : TextToSpeech.OnInitListener {
     var isMuted: Boolean = false
 
     init {
-        tts = TextToSpeech(context.applicationContext, this)
+        runCatching {
+            tts = TextToSpeech(context.applicationContext, this)
+        }
     }
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.language = Locale.US
-            tts?.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-            )
-            isReady = true
+            runCatching {
+                tts?.language = Locale.US
+                tts?.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                isReady = true
+            }
         }
     }
 
     fun speak(message: String, flush: Boolean = true) {
         if (isMuted || !isReady || message.isBlank()) return
-        val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        tts?.speak(message, mode, null, "nav_${System.currentTimeMillis()}")
+        runCatching {
+            val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            tts?.speak(message, mode, null, "nav_${System.currentTimeMillis()}")
+        }
     }
 
     fun stop() {
-        tts?.stop()
+        runCatching { tts?.stop() }
     }
 
     fun shutdown() {
-        tts?.stop()
-        tts?.shutdown()
+        runCatching {
+            tts?.stop()
+            tts?.shutdown()
+        }
         tts = null
         isReady = false
     }

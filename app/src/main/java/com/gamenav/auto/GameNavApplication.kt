@@ -1,6 +1,8 @@
 package com.gamenav.auto
 
 import android.app.Application
+import android.util.Log
+import com.gamenav.auto.core.diagnostics.CrashGuard
 import com.gamenav.auto.core.location.LiveLocationTracker
 import com.gamenav.auto.core.nav.NavigationEngine
 import com.gamenav.auto.core.network.OsrmRoutingService
@@ -24,11 +26,24 @@ class GameNavApplication : Application() {
     lateinit var locationTracker: LiveLocationTracker
         private set
 
+    var mapLibreInitError: String? = null
+        private set
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
         super.onCreate()
-        MapLibre.getInstance(this)
+        // Never register CrashGuard inside the isolated :crash diagnostic process
+        if (!isCrashProcess()) {
+            CrashGuard.install(this)
+        }
+
+        runCatching {
+            MapLibre.getInstance(this)
+        }.onFailure { err ->
+            Log.e("GameNavApp", "MapLibre init failed", err)
+            mapLibreInitError = err.stackTraceToString()
+        }
 
         themeRepository = ThemeRepository(this)
         voiceGuidance = VoiceGuidanceManager(this)
@@ -57,12 +72,18 @@ class GameNavApplication : Application() {
     }
 
     fun startLocationTrackingIfPermitted() {
-        locationTracker.start()
+        runCatching { locationTracker.start() }
+    }
+
+    private fun isCrashProcess(): Boolean {
+        return runCatching {
+            getProcessName().endsWith(":crash")
+        }.getOrDefault(false)
     }
 
     override fun onTerminate() {
-        locationTracker.stop()
-        voiceGuidance.shutdown()
+        runCatching { locationTracker.stop() }
+        runCatching { voiceGuidance.shutdown() }
         super.onTerminate()
     }
 }

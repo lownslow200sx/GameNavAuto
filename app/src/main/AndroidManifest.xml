@@ -53,6 +53,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Isolated crash diagnostic viewer -->
+        <activity
+            android:name=".core.diagnostics.CrashActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:theme="@style/Theme.GameNavAuto" />
+
         <!-- Android Auto Navigation CarAppService -->
         <service
             android:name=".car.GameNavCarAppService"

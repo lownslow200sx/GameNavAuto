@@ -159,11 +159,19 @@ class MapSceneController(
 
         appliedThemeId = theme.id
         isStyleReady = false
-        val styleJson = themeRepository.loadStyleJson(context, theme)
-        mapLibreMap.setStyle(Style.Builder().fromJson(styleJson)) { style ->
-            setupDynamicOverlayLayers(style, theme)
-            isStyleReady = true
-            latestState?.let { renderState(it, forceCamera = true) }
+        runCatching {
+            val styleJson = themeRepository.loadStyleJson(context, theme)
+            mapLibreMap.setStyle(Style.Builder().fromJson(styleJson)) { style ->
+                runCatching {
+                    setupDynamicOverlayLayers(style, theme)
+                }.onFailure { err ->
+                    android.util.Log.e("MapSceneController", "Overlay setup failed", err)
+                }
+                isStyleReady = true
+                latestState?.let { renderState(it, forceCamera = true) }
+            }
+        }.onFailure { err ->
+            android.util.Log.e("MapSceneController", "Failed to load theme style ${theme.id}", err)
         }
     }
 
@@ -173,56 +181,52 @@ class MapSceneController(
         val style = mapLibreMap.style ?: return
         if (!isStyleReady || !style.isFullyLoaded) return
 
-        updateRouteLayers(style, state)
-        updateDestinationPin(style, state)
-        updateVehiclePuck(style, state)
+        runCatching {
+            updateRouteLayers(style, state)
+            updateDestinationPin(style, state)
+            updateVehiclePuck(style, state)
+        }.onFailure { err ->
+            android.util.Log.e("MapSceneController", "Layer update failed", err)
+        }
 
-        when (state.status) {
-            NavigationStatus.ROUTE_PREVIEW -> {
-                val route = state.activeRoute
-                if (route != null && (forceCamera || lastPreviewRouteId != route.id)) {
-                    lastPreviewRouteId = route.id
-                    fitRouteBounds(mapLibreMap, route.geometry)
+        runCatching {
+            when (state.status) {
+                NavigationStatus.ROUTE_PREVIEW -> {
+                    val route = state.activeRoute
+                    if (route != null && (forceCamera || lastPreviewRouteId != route.id)) {
+                        lastPreviewRouteId = route.id
+                        fitRouteBounds(mapLibreMap, route.geometry)
+                    }
+                }
+                NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> {
+                    lastPreviewRouteId = null
+                    if (followUser || forceCamera) {
+                        val fix = state.currentLocation
+                        val position = CameraPosition.Builder()
+                            .target(LatLng(fix.point.latitude, fix.point.longitude))
+                            .zoom(16.6)
+                            .tilt(52.0)
+                            .bearing(fix.bearing.toDouble())
+                            .build()
+                        mapLibreMap.animateCamera(CameraUpdateFactory.newCameraPosition(position), 350)
+                    }
+                }
+                NavigationStatus.IDLE, NavigationStatus.ARRIVED -> {
+                    lastPreviewRouteId = null
+                    if (followUser || forceCamera) {
+                        val fix = state.currentLocation
+                        val position = CameraPosition.Builder()
+                            .target(LatLng(fix.point.latitude, fix.point.longitude))
+                            .zoom(15.2)
+                            .tilt(28.0)
+                            .bearing(if (fix.speedMps > 2f) fix.bearing.toDouble() else 0.0)
+                            .build()
+                        mapLibreMap.animateCamera(CameraUpdateFactory.newCameraPosition(position), 450)
+                    }
                 }
             }
-            NavigationStatus.NAVIGATING, NavigationStatus.REROUTING -> {
-                lastPreviewRouteId = null
-                if (followUser || forceCamera) {
-                    val fix = state.currentLocation
-                    val position = CameraPosition.Builder()
-                        .target(LatLng(fix.point.latitude, fix.point.longitude))
-                        .zoom(16.6)
-                        .tilt(52.0)
-                        .bearing(fix.bearing.toDouble())
-                        .padding(
-                            cameraPadding[0].toDouble(),
-                            cameraPadding[1].toDouble() + 120.0,
-                            cameraPadding[2].toDouble(),
-                            cameraPadding[3].toDouble()
-                        )
-                        .build()
-                    mapLibreMap.animateCamera(CameraUpdateFactory.newCameraPosition(position), 350)
-                }
-            }
-            NavigationStatus.IDLE, NavigationStatus.ARRIVED -> {
-                lastPreviewRouteId = null
-                if (followUser || forceCamera) {
-                    val fix = state.currentLocation
-                    val position = CameraPosition.Builder()
-                        .target(LatLng(fix.point.latitude, fix.point.longitude))
-                        .zoom(15.2)
-                        .tilt(28.0)
-                        .bearing(if (fix.speedMps > 2f) fix.bearing.toDouble() else 0.0)
-                        .padding(
-                            cameraPadding[0].toDouble(),
-                            cameraPadding[1].toDouble(),
-                            cameraPadding[2].toDouble(),
-                            cameraPadding[3].toDouble()
-                        )
-                        .build()
-                    mapLibreMap.animateCamera(CameraUpdateFactory.newCameraPosition(position), 450)
-                }
-            }
+        }.onFailure { err ->
+            android.util.Log.e("MapSceneController", "Camera update failed", err)
         }
     }
 
@@ -330,7 +334,9 @@ class MapSceneController(
                 PropertyFactory.textOptional(true)
             )
         }
-        style.addLayer(poiLayer)
+        if (style.getSource(SOURCE_OPENMAPTILES) != null && style.getLayer(LAYER_POI_BLIPS) == null) {
+            runCatching { style.addLayer(poiLayer) }
+        }
 
         // Airports / airfields (LSIA / Vice International / Warzone Exfil jet icon)
         val airportLayer = SymbolLayer(LAYER_AIRPORT_BLIPS, SOURCE_OPENMAPTILES).apply {
@@ -352,12 +358,14 @@ class MapSceneController(
                 PropertyFactory.textOptional(true)
             )
         }
-        style.addLayer(airportLayer)
+        if (style.getSource(SOURCE_OPENMAPTILES) != null && style.getLayer(LAYER_AIRPORT_BLIPS) == null) {
+            runCatching { style.addLayer(airportLayer) }
+        }
 
-        style.addSource(GeoJsonSource(SOURCE_ALT_ROUTES))
-        style.addSource(GeoJsonSource(SOURCE_ACTIVE_ROUTE))
-        style.addSource(GeoJsonSource(SOURCE_DESTINATION))
-        style.addSource(GeoJsonSource(SOURCE_VEHICLE))
+        if (style.getSource(SOURCE_ALT_ROUTES) == null) style.addSource(GeoJsonSource(SOURCE_ALT_ROUTES))
+        if (style.getSource(SOURCE_ACTIVE_ROUTE) == null) style.addSource(GeoJsonSource(SOURCE_ACTIVE_ROUTE))
+        if (style.getSource(SOURCE_DESTINATION) == null) style.addSource(GeoJsonSource(SOURCE_DESTINATION))
+        if (style.getSource(SOURCE_VEHICLE) == null) style.addSource(GeoJsonSource(SOURCE_VEHICLE))
 
         // Alternate routes underneath active route
         style.addLayer(

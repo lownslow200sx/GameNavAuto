@@ -13,8 +13,8 @@ android {
         applicationId = "com.gamenav.auto"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -68,8 +68,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    // MapLibre Native Android SDK (open-source vector map engine, no API key required)
-    implementation("org.maplibre.gl:android-sdk:12.3.1")
+    // MapLibre Native Android SDK (OpenGL ES 13.8.1: 16KB page aligned & Pixel/Android 15-16 fixes)
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
 
     // Android for Cars App Library (Android Auto Navigation)
     implementation("androidx.car.app:app:1.7.0")

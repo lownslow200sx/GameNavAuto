@@ -104,11 +104,11 @@ import org.maplibre.android.maps.MapView
 fun GameNavPhoneScreen(
     themeRepository: ThemeRepository,
     navigationEngine: NavigationEngine,
+    startupError: String? = null,
     onRequestLocationPermission: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val scope = rememberCoroutineScope()
 
     val activeTheme by themeRepository.activeTheme.collectAsState()
     val activeAvatar by themeRepository.activeAvatar.collectAsState()
@@ -123,29 +123,84 @@ fun GameNavPhoneScreen(
     var isSearching by remember { mutableStateOf(false) }
     var showThemeSheet by remember { mutableStateOf(false) }
     var showStepsSheet by remember { mutableStateOf(false) }
+    var mapError by remember { mutableStateOf(startupError) }
 
-    // Keep MapView lifecycle cleanly bound to Activity
+    // Safely instantiate MapView with balanced lifecycle hooks
     val mapView = remember {
-        MapView(context).apply { onCreate(null) }
+        if (startupError != null) {
+            null
+        } else {
+            runCatching {
+                MapView(context).apply { onCreate(null) }
+            }.onFailure { err ->
+                mapError = err.stackTraceToString()
+            }.getOrNull()
+        }
     }
 
     DisposableEffect(lifecycleOwner, mapView) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                Lifecycle.Event.ON_DESTROY -> {
-                    sceneController.detachMap()
-                    mapView.onDestroy()
+        if (mapView == null) {
+            onDispose { }
+        } else {
+            var started = false
+            var resumed = false
+            var destroyed = false
+
+            fun syncTo(state: Lifecycle.State) {
+                if (destroyed) return
+                if (state.isAtLeast(Lifecycle.State.STARTED) && !started) {
+                    runCatching { mapView.onStart() }
+                    started = true
                 }
-                else -> Unit
+                if (state.isAtLeast(Lifecycle.State.RESUMED) && !resumed) {
+                    runCatching { mapView.onResume() }
+                    resumed = true
+                }
             }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+
+            syncTo(lifecycleOwner.lifecycle.currentState)
+
+            val observer = LifecycleEventObserver { _, event ->
+                if (destroyed) return@LifecycleEventObserver
+                when (event) {
+                    Lifecycle.Event.ON_START -> if (!started) {
+                        runCatching { mapView.onStart() }
+                        started = true
+                    }
+                    Lifecycle.Event.ON_RESUME -> if (!resumed) {
+                        if (!started) {
+                            runCatching { mapView.onStart() }
+                            started = true
+                        }
+                        runCatching { mapView.onResume() }
+                        resumed = true
+                    }
+                    Lifecycle.Event.ON_PAUSE -> if (resumed) {
+                        runCatching { mapView.onPause() }
+                        resumed = false
+                    }
+                    Lifecycle.Event.ON_STOP -> if (started) {
+                        if (resumed) {
+                            runCatching { mapView.onPause() }
+                            resumed = false
+                        }
+                        runCatching { mapView.onStop() }
+                        started = false
+                    }
+                    Lifecycle.Event.ON_DESTROY -> {
+                        destroyed = true
+                        sceneController.detachMap()
+                        if (resumed) runCatching { mapView.onPause() }
+                        if (started) runCatching { mapView.onStop() }
+                        runCatching { mapView.onDestroy() }
+                    }
+                    else -> Unit
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+            }
         }
     }
 
@@ -178,28 +233,57 @@ fun GameNavPhoneScreen(
     val accentColor = Color(activeTheme.hudAccentHex)
     val secondaryColor = Color(activeTheme.hudSecondaryHex)
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // 1. Fullscreen live MapLibre Vector Map
-        AndroidView(
-            factory = {
-                mapView.apply {
-                    getMapAsync { mapLibreMap ->
-                        sceneController.attachMap(
-                            mapLibreMap = mapLibreMap,
-                            initialTheme = activeTheme,
-                            initialState = navState,
-                            onMapLongClick = { tappedPoint ->
-                                navigationEngine.selectPointOnMap(tappedPoint)
-                            },
-                            onPoiClick = { poiPlace ->
-                                navigationEngine.previewDestination(poiPlace)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(activeTheme.hudSurfaceHex))
+    ) {
+        // 1. Fullscreen live MapLibre Vector Map (or diagnostic panel if MapView failed)
+        if (mapView != null) {
+            AndroidView(
+                factory = {
+                    mapView.apply {
+                        runCatching {
+                            getMapAsync { mapLibreMap ->
+                                sceneController.attachMap(
+                                    mapLibreMap = mapLibreMap,
+                                    initialTheme = activeTheme,
+                                    initialState = navState,
+                                    onMapLongClick = { tappedPoint ->
+                                        navigationEngine.selectPointOnMap(tappedPoint)
+                                    },
+                                    onPoiClick = { poiPlace ->
+                                        navigationEngine.previewDestination(poiPlace)
+                                    }
+                                )
                             }
-                        )
+                        }.onFailure { err ->
+                            mapError = err.stackTraceToString()
+                        }
                     }
-                }
-            },
-            modifier = Modifier.fillMaxSize()
-        )
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (mapError != null) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp)
+            ) {
+                Text(
+                    text = "Map Engine Error",
+                    color = accentColor,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = mapError!!.take(800),
+                    color = Color.White,
+                    fontSize = 11.sp
+                )
+            }
+        }
 
         // 2. Top UI Layer (Google Maps Search Pill OR Active Turn-by-Turn Banner)
         Column(

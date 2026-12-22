@@ -9,11 +9,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import com.gamenav.auto.core.model.GeoPoint
 import com.gamenav.auto.ui.GameNavPhoneScreen
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
@@ -32,9 +34,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        runCatching { enableEdgeToEdge() }
 
-        requestLocationPermissionIfNeeded()
         handleGeoIntent(intent)
 
         setContent {
@@ -50,10 +51,17 @@ class MainActivity : ComponentActivity() {
                 onSurface = Color.White
             )
 
+            // Defer location permission dialog until after the first UI frame settles
+            LaunchedEffect(Unit) {
+                delay(400L)
+                requestLocationPermissionIfNeeded()
+            }
+
             MaterialTheme(colorScheme = colorScheme) {
                 GameNavPhoneScreen(
                     themeRepository = app.themeRepository,
                     navigationEngine = app.navigationEngine,
+                    startupError = app.mapLibreInitError,
                     onRequestLocationPermission = { requestLocationPermissionIfNeeded() }
                 )
             }
@@ -66,15 +74,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestLocationPermissionIfNeeded() {
-        if (app.locationTracker.hasLocationPermission()) {
-            app.startLocationTrackingIfPermitted()
-        } else {
-            locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
+        runCatching {
+            if (app.locationTracker.hasLocationPermission()) {
+                app.startLocationTrackingIfPermitted()
+            } else {
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
                 )
-            )
+            }
         }
     }
 
