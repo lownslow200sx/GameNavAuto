@@ -25,29 +25,47 @@ data class MapTheme(
 )
 
 object GameMapThemes {
-    val VICE_NEON = MapTheme(
-        id = "gta6_vice_neon",
-        title = "Vice Neon",
+    val LEONIDA_DAY = MapTheme(
+        id = "gta6_leonida_day",
+        title = "Leonida Day",
         gameTag = "GTA 6 Style",
-        description = "Sunset neon pink highways, cyan coastal avenues & 3D twilight skyline",
-        styleAssetPath = "styles/gta6_vice_neon.json",
-        routePrimaryHex = "#00F5D4",
-        routeCasingHex = "#FF0080",
-        routeAltHex = "#6E47A6",
-        hudSurfaceHex = 0xFF140B29,
-        hudCardHex = 0xFF1F1140,
-        hudAccentHex = 0xFFFF2A85,
-        hudSecondaryHex = 0xFF00F5D4,
-        puckFillHex = "#00F5D4",
-        puckRingHex = "#FF2A85",
-        previewSwatches = listOf(0xFF120B24, 0xFF07344B, 0xFFFF2A85, 0xFF00F5D4)
+        description = "Coastal turquoise ocean, sandy beaches, slate-blue 3D buildings, cream highways & Vice plum HUD",
+        styleAssetPath = "styles/gta6_leonida_day.json",
+        routePrimaryHex = "#8D46B8",
+        routeCasingHex = "#FFFFFF",
+        routeAltHex = "#8E96A4",
+        hudSurfaceHex = 0xFF543055,
+        hudCardHex = 0xFF78487A,
+        hudAccentHex = 0xFF9C549B,
+        hudSecondaryHex = 0xFFF4CFC4,
+        puckFillHex = "#FAD146",
+        puckRingHex = "#111111",
+        previewSwatches = listOf(0xFF4FA0BB, 0xFF50886F, 0xFFC4B995, 0xFF8E9FB6)
+    )
+
+    val LEONIDA_NIGHT = MapTheme(
+        id = "gta6_leonida_night",
+        title = "Leonida Night",
+        gameTag = "GTA 6 Night",
+        description = "Deep indigo ocean, dark charcoal blocks, glowing slate-blue 3D buildings & emerald parks",
+        styleAssetPath = "styles/gta6_leonida_night.json",
+        routePrimaryHex = "#FF4FA3",
+        routeCasingHex = "#2A1233",
+        routeAltHex = "#5A627D",
+        hudSurfaceHex = 0xFF281833,
+        hudCardHex = 0xFF6B3E6D,
+        hudAccentHex = 0xFFAA5BA6,
+        hudSecondaryHex = 0xFFF4CFC4,
+        puckFillHex = "#FAD146",
+        puckRingHex = "#FFFFFF",
+        previewSwatches = listOf(0xFF33377A, 0xFF01524B, 0xFF212646, 0xFF526182)
     )
 
     val WARZONE_TACTICAL = MapTheme(
         id = "warzone_tactical",
         title = "Tactical Ops",
         gameTag = "Warzone Style",
-        description = "Dark military topo grid, olive terrain, amber supply routes & radar HUD",
+        description = "Dark military topo grid, olive terrain, amber supply routes & Buy Station HUD",
         styleAssetPath = "styles/warzone_tactical.json",
         routePrimaryHex = "#00E5FF",
         routeCasingHex = "#0B2C33",
@@ -79,9 +97,15 @@ object GameMapThemes {
         previewSwatches = listOf(0xFF26292E, 0xFF1A3752, 0xFFE2E6EC, 0xFFA349FF)
     )
 
-    val ALL: List<MapTheme> = listOf(VICE_NEON, WARZONE_TACTICAL, GTA5_CLASSIC)
+    val ALL: List<MapTheme> = listOf(LEONIDA_DAY, LEONIDA_NIGHT, WARZONE_TACTICAL, GTA5_CLASSIC)
 
-    fun findById(id: String?): MapTheme = ALL.firstOrNull { it.id == id } ?: VICE_NEON
+    fun isGta6Theme(theme: MapTheme): Boolean =
+        theme.id == LEONIDA_DAY.id || theme.id == LEONIDA_NIGHT.id
+
+    fun findById(id: String?): MapTheme = when (id) {
+        "gta6_vice_neon" -> LEONIDA_DAY // Migrate v1.0.x users seamlessly to Leonida Day
+        else -> ALL.firstOrNull { it.id == id } ?: LEONIDA_DAY
+    }
 }
 
 enum class VehicleAvatar(val id: String, val label: String) {
@@ -100,7 +124,7 @@ class ThemeRepository(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _activeTheme = MutableStateFlow(
-        GameMapThemes.findById(prefs.getString(KEY_THEME_ID, GameMapThemes.VICE_NEON.id))
+        GameMapThemes.findById(prefs.getString(KEY_THEME_ID, GameMapThemes.LEONIDA_DAY.id))
     )
     val activeTheme: StateFlow<MapTheme> = _activeTheme.asStateFlow()
 

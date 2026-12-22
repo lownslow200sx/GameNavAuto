@@ -4,12 +4,14 @@ A Google Maps-style Android & **Android Auto** turn-by-turn navigation app with 
 
 ## Features
 
-- **3 Handcrafted Game-Inspired Map Themes** (synced live between phone & Android Auto):
-  - **Vice Neon** (*GTA 6 Style*): Sunset neon-pink highways, electric-cyan avenues, glowing turquoise shorelines, and 3D synthwave buildings.
+- **4 Handcrafted Game-Inspired Map Themes** (synced live between phone & Android Auto):
+  - **Leonida Day** (*GTA 6 Style*): Authentic Vice City coastal turquoise water, warm sandy beaches, rich sage-emerald parks, slate-blue 3D buildings, butter-cream highways, pastel roads, and Vice plum HUD — plus a 1-tap **Day | Night** toggle right on the map.
+  - **Leonida Night** (*GTA 6 Night*): Deep indigo ocean, dark charcoal-navy city blocks, inverted glowing slate-blue 3D buildings, and deep emerald parks.
   - **Tactical Ops** (*Warzone Style*): Dark charcoal-olive military terrain, amber supply routes, wireframe sector boundaries, and tactical cyan waypoints.
   - **Los Santos Classic** (*GTA V Style*): Iconic flat-slate radar minimap, crisp high-contrast white roads with dark casings, and purple GPS route path.
 - **In-Game Business & Location Blips** (rendered live from OpenFreeMap `poi` & `aerodrome_label` vector tiles on both Phone & Android Auto):
-  - Real businesses & landmarks appear with custom theme-specific blips — **GTA-style** Gas Pumps, Pay 'n' Spray wrenches, Bank `$` icons, Hospital crosses, Police shields, Burger Shot food, Nightclub cocktails, Clothing shirts, Gyms, Safehouses, Airports, and **Warzone-style** Buy Station shopping carts, Loadout crosshairs, Stronghold shields, and Exfil jets!
+  - **GTA 6 Leonida**: Thick-black-outlined rounded-square badges matching the Leonida map — white badges for restaurants (fork & knife), bars (martini), convenience stores, gas pumps, EV chargers, bus stops, and hospitals; blush-peach badges for clothing (T-shirt), barbers (scissors), electronics (headphones), and Ammu-Nation; emerald green banks & jewelry hexagons; mint-teal garages (with `$` tag) & safehouses; yellow car silhouettes; and white 6-petal landmark flowers.
+  - **Warzone & GTA V**: Angled military HUD plates with **Buy Station shopping carts** for Warzone, and iconic circular black-bordered blips for GTA V.
   - Tap any business icon on the map to immediately preview directions and start turn-by-turn navigation.
 - **Google Maps-Style Experience**:
   - Floating search bar with live autocomplete, recent destinations, and quick category chips (**Gas**, **Food**, **Coffee**, **Parking**, **Groceries**).

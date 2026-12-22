@@ -621,31 +621,80 @@ fun GameNavPhoneScreen(
                 }
 
                 NavigationStatus.IDLE -> {
-                    // Subtle theme status pill at the bottom (keeps map clean like Google Maps)
-                    Surface(
-                        onClick = { showThemeSheet = true },
-                        color = cardColor.copy(alpha = 0.88f),
-                        shape = RoundedCornerShape(22.dp),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f)),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.align(Alignment.BottomCenter)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        // Subtle theme status pill
+                        Surface(
+                            onClick = { showThemeSheet = true },
+                            color = cardColor.copy(alpha = 0.94f),
+                            shape = RoundedCornerShape(24.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                            shadowElevation = 6.dp
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DirectionsCar,
-                                contentDescription = null,
-                                tint = secondaryColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "${activeTheme.title} (${activeTheme.gameTag}) • Android Auto Ready",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DirectionsCar,
+                                    contentDescription = null,
+                                    tint = secondaryColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = "${activeTheme.title} • ${activeTheme.gameTag}",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        // MapGenie GTA 6-style 1-tap Day | Night pill toggle
+                        if (GameMapThemes.isGta6Theme(activeTheme)) {
+                            val isDay = activeTheme.id == GameMapThemes.LEONIDA_DAY.id
+                            Surface(
+                                color = Color(0xFF78487A),
+                                shape = RoundedCornerShape(24.dp),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                                shadowElevation = 6.dp
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(3.dp)
+                                ) {
+                                    Surface(
+                                        onClick = { themeRepository.selectTheme(GameMapThemes.LEONIDA_DAY) },
+                                        color = if (isDay) Color.White else Color.Transparent,
+                                        shape = RoundedCornerShape(20.dp)
+                                    ) {
+                                        Text(
+                                            text = "Day",
+                                            color = if (isDay) Color(0xFF543055) else Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = { themeRepository.selectTheme(GameMapThemes.LEONIDA_NIGHT) },
+                                        color = if (!isDay) Color.White else Color.Transparent,
+                                        shape = RoundedCornerShape(20.dp)
+                                    ) {
+                                        Text(
+                                            text = "Night",
+                                            color = if (!isDay) Color(0xFF543055) else Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

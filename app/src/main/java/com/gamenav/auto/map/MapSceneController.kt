@@ -288,10 +288,16 @@ class MapSceneController(
         style.addImage(IMAGE_PUCK, createVehiclePuckBitmap(theme))
         style.addImage(IMAGE_PIN, createDestinationPinBitmap(theme))
 
-        // Real-world businesses & locations styled as iconic GTA / Warzone map blips
+        val labelHaloColor = if (theme.id == com.gamenav.auto.core.theme.GameMapThemes.LEONIDA_DAY.id) {
+            Color.parseColor("#2E3742")
+        } else {
+            theme.hudSurfaceHex.toInt()
+        }
+
+        // Real-world businesses & locations styled as iconic GTA 6 / Warzone / GTA V map blips
         val poiLayer = SymbolLayer(LAYER_POI_BLIPS, SOURCE_OPENMAPTILES).apply {
             setSourceLayer("poi")
-            setMinZoom(13.2f)
+            setMinZoom(12.5f)
             setFilter(
                 Expression.any(
                     Expression.has("subclass"),
@@ -304,11 +310,13 @@ class MapSceneController(
                     Expression.interpolate(
                         Expression.linear(),
                         Expression.zoom(),
-                        Expression.stop(13.2f, 0.56f),
-                        Expression.stop(15.5f, 0.78f),
-                        Expression.stop(18.0f, 0.96f)
+                        Expression.stop(12.5f, 0.56f),
+                        Expression.stop(14.5f, 0.76f),
+                        Expression.stop(16.5f, 0.94f),
+                        Expression.stop(18.5f, 1.08f)
                     )
                 ),
+                PropertyFactory.iconPadding(2f),
                 PropertyFactory.iconAllowOverlap(false),
                 PropertyFactory.symbolSortKey(
                     Expression.coalesce(Expression.get("rank"), Expression.literal(100))
@@ -321,16 +329,16 @@ class MapSceneController(
                     Expression.interpolate(
                         Expression.linear(),
                         Expression.zoom(),
-                        Expression.stop(14.5f, 0f),
-                        Expression.stop(15.0f, 10.5f),
+                        Expression.stop(14.8f, 0f),
+                        Expression.stop(15.2f, 10.5f),
                         Expression.stop(17.5f, 12.5f)
                     )
                 ),
-                PropertyFactory.textOffset(arrayOf(0f, 1.85f)),
+                PropertyFactory.textOffset(arrayOf(0f, 2.0f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
                 PropertyFactory.textColor(Color.WHITE),
-                PropertyFactory.textHaloColor(theme.hudSurfaceHex.toInt()),
-                PropertyFactory.textHaloWidth(2.0f),
+                PropertyFactory.textHaloColor(labelHaloColor),
+                PropertyFactory.textHaloWidth(2.2f),
                 PropertyFactory.textOptional(true)
             )
         }
@@ -338,23 +346,23 @@ class MapSceneController(
             runCatching { style.addLayer(poiLayer) }
         }
 
-        // Airports / airfields (LSIA / Vice International / Warzone Exfil jet icon)
+        // Airports / airfields (VCIA / LSIA / Warzone Exfil jet icon)
         val airportLayer = SymbolLayer(LAYER_AIRPORT_BLIPS, SOURCE_OPENMAPTILES).apply {
             setSourceLayer("aerodrome_label")
             setMinZoom(9.5f)
             setProperties(
                 PropertyFactory.iconImage(GamePoiIcons.BlipCategory.AIRPORT.imageId),
-                PropertyFactory.iconSize(0.86f),
+                PropertyFactory.iconSize(0.88f),
                 PropertyFactory.textField(
                     Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))
                 ),
                 PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-                PropertyFactory.textSize(11.5f),
-                PropertyFactory.textOffset(arrayOf(0f, 1.95f)),
+                PropertyFactory.textSize(12.0f),
+                PropertyFactory.textOffset(arrayOf(0f, 2.0f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
-                PropertyFactory.textColor(theme.hudSecondaryHex.toInt()),
-                PropertyFactory.textHaloColor(theme.hudSurfaceHex.toInt()),
-                PropertyFactory.textHaloWidth(2.2f),
+                PropertyFactory.textColor(Color.WHITE),
+                PropertyFactory.textHaloColor(labelHaloColor),
+                PropertyFactory.textHaloWidth(2.4f),
                 PropertyFactory.textOptional(true)
             )
         }
